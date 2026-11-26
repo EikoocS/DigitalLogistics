@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using DigitalLogistics.Storage;
 using System;
 
-namespace DigitalLogistics.Controller
+namespace DigitalLogistics.UI.Controller
 {
     internal sealed class StorageTerminalGroup
     {

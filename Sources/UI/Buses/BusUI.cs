@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Buses;
 using DigitalLogistics.Item;
+using DigitalLogistics.Item.Controller;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -93,7 +94,7 @@ namespace DigitalLogistics.UI.Buses
 
         private void Rebuild()
         {
-            var connections = BusController.GetConfigurations(bus).ToArray();
+            var connections = BusRuntime.GetConfigurations(bus).ToArray();
             if (rows.Select(row => row.Editor.Connection).SequenceEqual(connections)) return;
             foreach (var row in rows) row.Controls.Destroy();
             rows.Clear();
@@ -106,7 +107,7 @@ namespace DigitalLogistics.UI.Buses
                     FluidStorageBusManager.Connection storage => new StorageBusRow(storage),
                     FluidIOBusManager.Connection fluid => new IOBusRow(fluid, fluid.Configuration,
                         () => fluid.DefaultName, fluid.DefaultFilter,
-                        FluidIOBus.CanOutput(fluid.Bus) ? fluid.Configuration : null),
+                        FluidIOBusController.CanOutput(fluid.Bus) ? fluid.Configuration : null),
                     IOBusManager.Connection item => new IOBusRow(item, item.Configuration,
                         () => item.DefaultName, item.DefaultFilter),
                     _ => throw new InvalidOperationException()

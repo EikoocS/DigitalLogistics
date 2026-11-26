@@ -8,7 +8,7 @@ using DigitalLogistics.Storage;
 using DigitalLogistics.UI;
 using UnityEngine;
 
-namespace DigitalLogistics.Controller
+namespace DigitalLogistics.UI.Controller
 {
     internal sealed class StorageTerminalResults
     {

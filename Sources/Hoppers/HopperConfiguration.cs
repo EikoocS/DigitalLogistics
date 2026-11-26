@@ -30,15 +30,15 @@ namespace DigitalLogistics.Hoppers
         }
 
         private static string ModId => DigitalLogistics.Instance.Manifest.ID;
-        private static string Key(Hopper hopper) => $"hopper.{(hopper.IsFluid ? "fluid" : "item")}.{hopper.GetUniqueID()}";
+        private static string Key(AbstractHopper hopper) => $"hopper.{(hopper.IsFluid ? "fluid" : "item")}.{hopper.GetUniqueID()}";
 
-        internal static HopperConfiguration Load(Hopper hopper) =>
+        internal static HopperConfiguration Load(AbstractHopper hopper) =>
             JsonConvert.DeserializeObject<HopperConfiguration>(ModHelper.GetModData(ModId, Key(hopper), "{}"));
 
-        internal void Save(Hopper hopper)
+        internal void Save(AbstractHopper hopper)
         {
-            InputIndex = hopper.Input.Index;
-            OutputIndex = hopper.Output.Index;
+            InputIndex = hopper.Controller.Input.Index;
+            OutputIndex = hopper.Controller.Output.Index;
             ModHelper.SetModData(ModId, Key(hopper), JsonConvert.SerializeObject(this));
         }
     }

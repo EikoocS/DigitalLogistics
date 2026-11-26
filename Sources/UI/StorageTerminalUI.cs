@@ -1,5 +1,5 @@
 using System;
-using DigitalLogistics.Controller;
+using DigitalLogistics.UI.Controller;
 using DigitalLogistics.Storage;
 using TMPro;
 using UnityEngine;

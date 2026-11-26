@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DigitalLogistics.Item;
+using DigitalLogistics.Item.Controller;
 using DigitalLogistics.Tracing;
 
 namespace DigitalLogistics.Buses
 {
-    internal static class BusController
+    internal static class BusRuntime
     {
-        private static readonly Dictionary<GameItem, Bus> connections = new();
+        private static readonly Dictionary<GameItem, AbstractBusController> connections = new();
         private static bool running;
 
-        internal static void Attach(Bus bus) => connections.Add(bus.Item, bus);
-        internal static void Detach(Bus bus) => connections.Remove(bus.Item);
+        internal static void Attach(AbstractBusController bus) => connections.Add(bus.Item, bus);
+        internal static void Detach(AbstractBusController bus) => connections.Remove(bus.Item);
 
         internal static void ClearConnections()
         {
@@ -47,7 +47,7 @@ namespace DigitalLogistics.Buses
             }
         }
 
-        internal static void RunManually(Bus bus)
+        internal static void RunManually(AbstractBusController bus)
         {
             if (running || !LogisticsScheduler.Available || !bus.CanExecute || bus is not ITransferBus transferBus)
                 return;

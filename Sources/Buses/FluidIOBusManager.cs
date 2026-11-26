@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Item;
+using DigitalLogistics.Item.Controller;
 using DigitalLogistics.Storage;
 
 namespace DigitalLogistics.Buses
@@ -14,7 +15,7 @@ namespace DigitalLogistics.Buses
             internal FluidEndpoint Endpoint;
             internal LogisticsScheduler.Binding[] Polling;
             internal string DefaultName => Endpoint.Name;
-            internal string DefaultFilter => Bus.identifier == FluidIOBus.InputId ? "True" : "False";
+            internal string DefaultFilter => Bus.identifier == FluidInputBus.ItemId ? "True" : "False";
         }
 
         private static readonly Dictionary<GameItem, List<Connection>> active = new();
@@ -28,8 +29,8 @@ namespace DigitalLogistics.Buses
             var connection = new Connection { Configuration = configuration, Bus = bus, Endpoint = endpoint };
             if (!active.TryGetValue(bus, out var connections)) active.Add(bus, connections = new());
             connections.Add(connection);
-            connection.Polling = BusController.BindTransfers(bus, configuration, FluidIOBus.CanInput(bus),
-                FluidIOBus.CanOutput(bus), fluid: true, () => endpoint.Available,
+            connection.Polling = BusRuntime.BindTransfers(bus, configuration, FluidIOBusController.CanInput(bus),
+                FluidIOBusController.CanOutput(bus), fluid: true, () => endpoint.Available,
                 (input, limit) => Transfer(connection, input, limit));
         }
 
@@ -57,7 +58,7 @@ namespace DigitalLogistics.Buses
             var network = DigitalLogistics.Manager.FluidProviders.Except(local)
                 .OrderByDescending(provider => provider.Priority).ToArray();
             var expression = connection.Configuration.GetExpression(connection.DefaultFilter);
-            if (input && connection.Bus.identifier == FluidIOBus.InputOutputId) expression = expression.Not();
+            if (input && connection.Bus.identifier == FluidInputOutputBus.ItemId) expression = expression.Not();
             bool avoidMixing = !input && connection.Configuration.AvoidMixing;
             var sources = input ? local : network;
             var targets = input ? network : local;

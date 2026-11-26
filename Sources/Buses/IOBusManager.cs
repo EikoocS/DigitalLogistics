@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Item;
+using DigitalLogistics.Item.Controller;
 using DigitalLogistics.Storage;
 
 namespace DigitalLogistics.Buses
@@ -14,7 +15,7 @@ namespace DigitalLogistics.Buses
             internal SharedProviderRegistry.InventoryLink Link;
             internal LogisticsScheduler.Binding[] Polling;
             internal string DefaultName => Link.Name;
-            internal string DefaultFilter => Bus.identifier == IOBus.InputId ? "True" : "False";
+            internal string DefaultFilter => Bus.identifier == InputBus.ItemId ? "True" : "False";
         }
 
         private static readonly Dictionary<GameItem, List<Connection>> active = new();
@@ -28,8 +29,8 @@ namespace DigitalLogistics.Buses
             var connection = new Connection { Configuration = configuration, Bus = bus, Link = link };
             if (!active.TryGetValue(bus, out var links)) active.Add(bus, links = new());
             links.Add(connection);
-            connection.Polling = BusController.BindTransfers(bus, configuration, IOBus.CanInput(bus),
-                IOBus.CanOutput(bus), fluid: false, () => link.Provider.Available,
+            connection.Polling = BusRuntime.BindTransfers(bus, configuration, IOBusController.CanInput(bus),
+                IOBusController.CanOutput(bus), fluid: false, () => link.Provider.Available,
                 (input, limit) => Transfer(connection, input, limit));
             DigitalLogistics.Manager.NotifyChanged();
         }
@@ -55,13 +56,13 @@ namespace DigitalLogistics.Buses
             int remaining = limit;
             var provider = connection.Link.Provider;
             var expression = connection.Configuration.GetExpression(connection.DefaultFilter);
-            if (input && connection.Bus.identifier == IOBus.InputOutputId) expression = expression.Not();
+            if (input && connection.Bus.identifier == InputOutputBus.ItemId) expression = expression.Not();
             var candidates = input ? provider.Snapshot().Where(expression.Evaluate)
                 : DigitalLogistics.Manager.SearchForOutput(expression, provider);
             foreach (var stored in candidates)
             {
                 using (var lease = stored.AcquireInstance())
-                    if (lease == null || Bus.IsBus(lease.Item) || ItemAccess.IsBlocked(lease.Item)) continue;
+                    if (lease == null || AbstractBus.IsBus(lease.Item) || ItemAccess.IsBlocked(lease.Item)) continue;
                 var result = input
                     ? StorageTransfer.TryInput(stored, remaining, providerFilter: target => target != provider)
                     : StorageTransfer.TryInput(stored, provider, remaining);

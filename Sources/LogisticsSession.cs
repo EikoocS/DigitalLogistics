@@ -1,6 +1,6 @@
 using DigitalLogistics.Buses;
 using DigitalLogistics.Hoppers;
-using DigitalLogistics.Item;
+using DigitalLogistics.Item.Controller;
 using DigitalLogistics.Storage;
 using DigitalLogistics.Storage.Disks;
 using DigitalLogistics.Tracing;
@@ -22,7 +22,7 @@ namespace DigitalLogistics
         internal static void FinishLoad()
         {
             Loading = false;
-            StorageDrive.RestoreIndustryDisks();
+            StorageDriveController.RestoreIndustryDisks();
             HopperSession.FinishLoad();
         }
 
@@ -30,8 +30,8 @@ namespace DigitalLogistics
         {
             PerformanceTrace.Reset();
             StorageIndexRefresh.Clear();
-            StorageDrive.ClearConnections(saveIndustry);
-            BusController.ClearConnections();
+            StorageDriveController.ClearConnections(saveIndustry);
+            BusRuntime.ClearConnections();
             HopperSession.Clear();
             IOBusManager.Clear();
             FluidIOBusManager.Clear();
@@ -55,7 +55,7 @@ namespace DigitalLogistics
 
         internal static void Save()
         {
-            StorageDrive.SaveIndustryDisks();
+            StorageDriveController.SaveIndustryDisks();
             StorageDiskStore.Save();
             if (DigitalLogistics.Instance.Enabled)
             {

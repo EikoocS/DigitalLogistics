@@ -1,5 +1,5 @@
 using System;
-using DigitalLogistics.Controller;
+using DigitalLogistics.UI.Controller;
 using UnityEngine;
 using UnityEngine.UI;
 

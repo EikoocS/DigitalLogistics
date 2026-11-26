@@ -59,12 +59,12 @@ namespace DigitalLogistics.Buses
 
         internal static string ForTransfer(GameItem bus) => bus.identifier switch
         {
-            IOBus.InputId => "item.input",
-            IOBus.OutputId => "item.output",
-            IOBus.InputOutputId => "item.input_output",
-            FluidIOBus.InputId => "fluid.input",
-            FluidIOBus.OutputId => "fluid.output",
-            FluidIOBus.InputOutputId => "fluid.input_output",
+            InputBus.ItemId => "item.input",
+            OutputBus.ItemId => "item.output",
+            InputOutputBus.ItemId => "item.input_output",
+            FluidInputBus.ItemId => "fluid.input",
+            FluidOutputBus.ItemId => "fluid.output",
+            FluidInputOutputBus.ItemId => "fluid.input_output",
             _ => throw new System.ArgumentOutOfRangeException(nameof(bus), bus.identifier, null)
         };
     }

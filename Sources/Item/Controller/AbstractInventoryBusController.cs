@@ -2,11 +2,10 @@ using DigitalLogistics.Storage.Providers;
 using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Storage;
-using DigitalLogistics.Buses;
 
-namespace DigitalLogistics.Item
+namespace DigitalLogistics.Item.Controller
 {
-    internal abstract class InventoryBus : Bus
+    internal abstract class AbstractInventoryBusController : AbstractBusController
     {
         private readonly Dictionary<GameInventory, SharedProviderRegistry.InventoryLink> inventories = new();
         protected override bool HasLinks => inventories.Count > 0;
@@ -14,7 +13,7 @@ namespace DigitalLogistics.Item
         protected abstract void OnConnected(SharedProviderRegistry.InventoryLink link);
         protected abstract void OnDisconnected(SharedProviderRegistry.InventoryLink link);
 
-        protected InventoryBus(string id, long price) : base(id, price) { }
+        protected AbstractInventoryBusController(AbstractBus item) : base(item) { }
 
         protected override void UpdateLinks(IEnumerable<GameItem> targets)
         {

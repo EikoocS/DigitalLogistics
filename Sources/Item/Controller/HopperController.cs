@@ -4,21 +4,18 @@ using DigitalLogistics.Hoppers;
 using DigitalLogistics.Storage;
 using DigitalLogistics.Storage.Items;
 using DigitalLogistics.Storage.Providers;
-using DigitalLogistics.UI;
 
-namespace DigitalLogistics.Item
+namespace DigitalLogistics.Item.Controller
 {
-    internal sealed class Hopper : GameItemElement
+    internal sealed class HopperController : Controller<AbstractHopper>
     {
-        internal const string ItemId = "item_hopper";
-        internal const string FluidId = "fluid_hopper";
-        internal bool IsFluid => identifier == FluidId;
+        public AbstractHopper Item { get; }
+        private bool IsFluid => Item.IsFluid;
         internal bool Enabled => !Configuration.Disabled;
         internal HopperConfiguration Configuration { get; private set; } = new();
         internal HopperPort Input { get; } = new();
         internal HopperPort Output { get; } = new();
 
-        private readonly HopperUI ui;
         private GameInventory parent;
         private LogisticsScheduler.Binding polling;
         private FluidEndpoint fluidSource;
@@ -26,80 +23,40 @@ namespace DigitalLogistics.Item
         private bool restoreSelection;
         private bool transferring;
 
-        private bool CanTransfer => LogisticsScheduler.Available && !transferring && parent != null && polling != null
-            && !Configuration.Disabled && Input.Available && Output.Available && !ItemAccess.IsBlocked(this)
+        internal bool CanTransfer => LogisticsScheduler.Available && !transferring && parent != null && polling != null
+            && !Configuration.Disabled && Input.Available && Output.Available && !ItemAccess.IsBlocked(Item)
             && (Input.Target != Output.Target || Input.Inventory != Output.Inventory);
 
-        private Hopper(string id) : base(id, "Items/itematlas", "unknown")
+        internal HopperController(AbstractHopper item) => Item = item;
+
+        internal void Load()
         {
-            unitValue = 150;
-            SetSpriteAndShapeFromMod(DigitalLogistics.Instance.Manifest.ID, id)
-                .SetShape(new GridShapeBuilder().SetDataFill(2, 1));
-            SetGameItemType("MACHINE");
-            EnableTag(GeneralHelper.IS_UNLOAD_DISABLED_TAG);
-            EnableTag(GeneralHelper.CONFIGURE_TAG);
-            shortDescription = DigitalLogistics.Localize($"item.{id}.desc");
-            flavorText = DigitalLogistics.Localize($"item.{id}.flavor");
-            ui = new HopperUI(this);
-            SetContentWindow(ui.Window);
-            mayToggleSlotItemFunc = (_, _, _) => true;
-            canToggleSlotItemFunc = (_, _, _) => true;
-            onToggleSlotItemFunc += (_, _, _) => Toggle();
-            mayActivateSlotItemFunc = (_, _, _) => true;
-            canActivateSlotItemFunc = (_, _, _) => CanTransfer;
-            onActivateSlotItemFunc = (_, _, _) =>
-            {
-                RefreshLinks();
-                TryTransfer(IsFluid ? DigitalLogistics.Instance.Settings.MaxContinuousFluidVolumeUL.Value
-                    : DigitalLogistics.Instance.Settings.MaxContinuousItemTransfers.Value);
-            };
-            onConfigureSlotItemFunc = (_, _, _) =>
-            {
-                RefreshLinks();
-                ui.Refresh();
-                contentWindow.Show();
-            };
-            onSlotAddItemFunc += (_, inventory, _) => Connect(inventory);
-            onSlotRemoveItemFunc += (_, _, _) => Disconnect();
-            onLoaded += _ =>
-            {
-                Configuration = HopperConfiguration.Load(this);
-                restoreSelection = true;
-                UpdateAppearance();
-                if (parentInventory != null) Connect(parentInventory);
-            };
-            UpdateAppearance();
+            Configuration = HopperConfiguration.Load(Item);
+            restoreSelection = true;
+            Item.UpdateAppearance();
+            if (Item.parentInventory != null) Connect(Item.parentInventory);
         }
 
-        internal static void Register(ModItemDirectory directory)
+        internal void Activate()
         {
-            directory.Add(ItemId, () => new Hopper(ItemId));
-            directory.Add(FluidId, () => new Hopper(FluidId));
+            RefreshLinks();
+            TryTransfer(IsFluid ? DigitalLogistics.Instance.Settings.MaxContinuousFluidVolumeUL.Value
+                : DigitalLogistics.Instance.Settings.MaxContinuousItemTransfers.Value);
         }
 
-        private void UpdateAppearance()
-        {
-            string suffix = Configuration.Disabled ? "_disabled" : "";
-            SetSprite(DigitalLogistics.Instance.Manifest.ID, identifier + suffix);
-            string state = Configuration.Disabled ? "disabled." : "";
-            name = DigitalLogistics.Localize($"item.{identifier}.{state}name");
-            contentWindow.SetTitle(GetDisplayName(preferCustomName: true));
-            Validate();
-        }
-
-        private void Toggle()
+        internal void Toggle()
         {
             Configuration.Disabled = !Configuration.Disabled;
-            UpdateAppearance();
+            Item.UpdateAppearance();
             RefreshLinks(force: true);
         }
 
-        private void Connect(GameInventory inventory)
+        internal void Connect(GameInventory inventory)
         {
             if (!DigitalLogistics.Instance.Enabled || SaveManager.IsDecoding) return;
             Disconnect();
             parent = inventory;
-            HopperSession.Attach(this);
+            HopperSession.Attach(Item);
             parent.onSlotAddItemEndFunc += OnParentChanged;
             parent.onSlotRemoveItemEndFunc += OnParentChanged;
             RefreshLinks();
@@ -111,11 +68,11 @@ namespace DigitalLogistics.Item
             parent.onSlotAddItemEndFunc -= OnParentChanged;
             parent.onSlotRemoveItemEndFunc -= OnParentChanged;
             parent = null;
-            HopperSession.Detach(this);
+            HopperSession.Detach(Item);
             ClearLinks();
             Input.Update(null, Array.Empty<GameInventory>());
             Output.Update(null, Array.Empty<GameInventory>());
-            ui.Refresh();
+            Item.RefreshWindow();
         }
 
         private void OnParentChanged(GameItem _, GameInventory __, SlotMarker ___) => RefreshLinks();
@@ -135,19 +92,19 @@ namespace DigitalLogistics.Item
             }
             if (!changed && !force) return;
             Rebind();
-            ui.Refresh();
+            Item.RefreshWindow();
         }
 
         private (GameItem Input, GameItem Output) FindTargets()
         {
             if (!(parent is GameGridInventory || parent is GameGridScrollableInventory)) return (null, null);
-            var (inputX, inputY) = modifiedShape.ForwardTransform(-1, 0);
-            var (outputX, outputY) = modifiedShape.ForwardTransform(modifiedShape.width, 0);
+            var (inputX, inputY) = Item.modifiedShape.ForwardTransform(-1, 0);
+            var (outputX, outputY) = Item.modifiedShape.ForwardTransform(Item.modifiedShape.width, 0);
             GameItem input = null;
             GameItem output = null;
             foreach (var target in parent.childItems)
             {
-                if (target == this || target is StorageDisk or Hopper) continue;
+                if (target == Item || target is AbstractDisk or AbstractHopper) continue;
                 if (input == null && target.modifiedShape.Intersects(inputX, inputY)) input = target;
                 if (output == null && target.modifiedShape.Intersects(outputX, outputY)) output = target;
                 if (input != null && output != null) break;
@@ -179,7 +136,7 @@ namespace DigitalLogistics.Item
                 fluidSource = new FluidEndpoint(Input.Target, Input.Inventory);
                 fluidTarget = new FluidEndpoint(Output.Target, Output.Inventory);
             }
-            polling = LogisticsScheduler.Register(this, TransferDirection.Local, IsFluid, () => Enabled,
+            polling = LogisticsScheduler.Register(Item, TransferDirection.Local, IsFluid, () => Enabled,
                 () => CanTransfer, TryTransfer);
         }
 
@@ -198,7 +155,7 @@ namespace DigitalLogistics.Item
         internal void SetFilter(string filter)
         {
             Configuration.Filter = filter;
-            LogisticsScheduler.Refresh(this);
+            LogisticsScheduler.Refresh(Item);
         }
 
         private int TryTransfer(int limit)
@@ -219,7 +176,7 @@ namespace DigitalLogistics.Item
             foreach (var item in inventory.childItems.ToArray())
             {
                 if (remaining <= 0 || polling != connection) break;
-                if (item.parentInventory != inventory || item is Hopper || Bus.IsBus(item)
+                if (item.parentInventory != inventory || item is AbstractHopper || AbstractBus.IsBus(item)
                     || ItemAccess.IsPinnedOrBlocked(item)) continue;
                 if (!expression.Evaluate(new PhysicalItem(item))) continue;
                 while (remaining > 0 && polling == connection && item.parentInventory == inventory)

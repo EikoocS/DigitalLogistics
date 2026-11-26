@@ -18,8 +18,8 @@ namespace DigitalLogistics.Storage.Providers
             this.diskId = diskId;
             this.data = data;
             this.disk = disk;
-            Name = disk.DiskName;
-            Filter = disk.Filter;
+            Name = disk.Controller.DiskName;
+            Filter = disk.Controller.Filter;
         }
 
         public override TagState ReadTag(string key) => data.Fluid.GetTag(key).Clone();

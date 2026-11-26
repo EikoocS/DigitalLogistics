@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace DigitalLogistics.Item
+namespace DigitalLogistics.Buses
 {
     internal interface ITransferBus
     {

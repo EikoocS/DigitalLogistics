@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using DigitalLogistics.Hoppers;
-using DigitalLogistics.Item;
+using DigitalLogistics.Item.Controller;
 using DigitalLogistics.UI.Common;
 using TMPro;
 using UnityEngine;
@@ -13,14 +13,14 @@ namespace DigitalLogistics.UI
     {
         private const int Padding = 8;
         private const int Line = 44;
-        private readonly Hopper hopper;
+        private readonly HopperController hopper;
         private readonly TMP_Dropdown input;
         private readonly TMP_Dropdown output;
         private readonly RectTransform controls;
         private readonly Action refreshFilter;
         internal PixelWindow Window { get; }
 
-        internal HopperUI(Hopper hopper)
+        internal HopperUI(HopperController hopper)
         {
             this.hopper = hopper;
             const int bodyHeight = Padding * 2 + 3 * Line;

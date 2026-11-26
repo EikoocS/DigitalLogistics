@@ -1,4 +1,5 @@
 using DigitalLogistics.Item;
+using DigitalLogistics.Item.Controller;
 using UnityEngine;
 
 namespace DigitalLogistics.UI
@@ -68,14 +69,14 @@ namespace DigitalLogistics.UI
 
         internal void Refresh()
         {
-            AreaWindow.SetTitle($"{disk.GetDisplayName(preferCustomName: true)} · {disk.Columns} × {disk.Rows}");
+            AreaWindow.SetTitle($"{disk.GetDisplayName(preferCustomName: true)} · {disk.Controller.Columns} × {disk.Controller.Rows}");
             RefreshUpgrade();
             if (AreaWindow.IsVisible()) AreaWindow.FixBounds();
         }
 
         private void ToggleUpgrade()
         {
-            if (!disk.CanOpen) return;
+            if (!disk.Controller.CanOpen) return;
             RefreshUpgrade();
             SetUpgradeVisible(!upgradeDock.handler.gameObject.activeSelf);
         }
@@ -92,26 +93,26 @@ namespace DigitalLogistics.UI
         }
 
         private MachineryButton CreateAxisButton(bool row) =>
-            new MachineryButton(Localize(row ? "add_row" : "add_column"), () => disk.TryExpand(row), 96, 20)
+            new MachineryButton(Localize(row ? "add_row" : "add_column"), () => disk.Controller.TryExpand(row), 96, 20)
                 .SetFillWidth(false);
 
         private void OnIngotChanged(GameItem _, GameInventory __, SlotMarker ___) => RefreshUpgrade();
 
         private void RefreshUpgrade()
         {
-            RefreshAxis(rowButton, disk.Rows, row: true);
-            RefreshAxis(columnButton, disk.Columns, row: false);
+            RefreshAxis(rowButton, disk.Controller.Rows, row: true);
+            RefreshAxis(columnButton, disk.Controller.Columns, row: false);
         }
 
         private void RefreshAxis(MachineryButton button, int size, bool row)
         {
-            button.SetDisabled(!disk.CanExpand(row));
-            if (size >= IndustryDisk.MaxSide)
+            button.SetDisabled(!disk.Controller.CanExpand(row));
+            if (size >= IndustryDiskController.MaxSide)
             {
                 button.SetDescription(Localize("max_size"));
                 return;
             }
-            var purity = IngotPurityHelper.ingotPurities[IndustryDisk.RequiredPurity(size + 1)];
+            var purity = IngotPurityHelper.ingotPurities[IndustryDiskController.RequiredPurity(size + 1)];
             button.SetDescription(string.Format(Localize("upgrade_requirement"), size, size + 1,
                 purity.itemCondition.display));
         }

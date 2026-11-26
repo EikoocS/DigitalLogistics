@@ -2,7 +2,7 @@ using DigitalLogistics.Storage.Items;
 using DigitalLogistics.Storage;
 using DigitalLogistics.UI;
 
-namespace DigitalLogistics.Controller
+namespace DigitalLogistics.UI.Controller
 {
     internal sealed class StorageTerminalRowController
     {

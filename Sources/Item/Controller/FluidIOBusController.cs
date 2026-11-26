@@ -4,22 +4,17 @@ using DigitalLogistics.Buses;
 using DigitalLogistics.Storage;
 using DigitalLogistics.Storage.Providers;
 
-namespace DigitalLogistics.Item
+namespace DigitalLogistics.Item.Controller
 {
-    internal sealed class FluidIOBus : Bus, ITransferBus
+    internal sealed class FluidIOBusController : AbstractBusController, ITransferBus
     {
-        internal const string InputId = "fluid_input_bus";
-        internal const string OutputId = "fluid_output_bus";
-        internal const string InputOutputId = "fluid_input_output_bus";
         private readonly Dictionary<object, FluidEndpoint> endpoints = new();
         protected override bool HasLinks => endpoints.Count > 0;
         internal override IEnumerable<object> Configurations => FluidIOBusManager.GetConfigurations(Item);
-        private FluidIOBus(string id) : base(id, 200) { }
-        internal static GameItem Create(string id) => new FluidIOBus(id).Item;
-        internal static bool IsIO(GameItem item) => item?.identifier is InputId or OutputId or InputOutputId;
-        internal static bool CanInput(GameItem item) => item.identifier != OutputId;
-        internal static bool CanOutput(GameItem item) => item.identifier != InputId;
-        protected override bool CanTargetExternal(GameItem target) => target is not StorageDisk
+        internal FluidIOBusController(AbstractFluidIOBus item) : base(item) { }
+        internal static bool CanInput(GameItem item) => item.identifier != FluidOutputBus.ItemId;
+        internal static bool CanOutput(GameItem item) => item.identifier != FluidInputBus.ItemId;
+        protected override bool CanTargetExternal(GameItem target) => target is not AbstractDisk
             && (FluidEndpoint.IsContainer(target) || base.CanTargetExternal(target));
 
         protected override void UpdateLinks(IEnumerable<GameItem> targets)

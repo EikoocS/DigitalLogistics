@@ -15,8 +15,8 @@ namespace DigitalLogistics.Patch
             var sellInventory = __instance.barterSellInventory;
             var mayAdd = sellInventory.mayInventoryAddItemFunc;
             sellInventory.mayInventoryAddItemFunc = (item, inventory) =>
-                item is not StorageDisk { IsResaleRestricted: true }
-                && GraphUtils.FindChildType<StorageDisk>(item, disk => disk.IsResaleRestricted) == null
+                item is not AbstractDisk { IsResaleRestricted: true }
+                && GraphUtils.FindChildType<AbstractDisk>(item, disk => disk.IsResaleRestricted) == null
                 && (mayAdd?.InvokeAllReduce(item, inventory, InvokeFuncExtensions.BoolReduceOR) ?? true);
         }
     }

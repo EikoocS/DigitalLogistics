@@ -23,10 +23,10 @@ namespace DigitalLogistics
             Manifest = manifest;
             Settings = new ModConfiguration(manifest.ID);
             Manager = new StorageManager();
-            SuppressItemClickActivation.Register(Bus.IsBus);
-            SuppressItemClickActivation.Register(item => item is Hopper);
-            ItemDiskStorageProvider.Blacklist.Add(item => item is StorageDisk or IndustryDisk or StorageDrive or Hopper
-                || item.identifier == StorageTerminal.ItemId || Bus.IsBus(item));
+            SuppressItemClickActivation.Register(AbstractBus.IsBus);
+            SuppressItemClickActivation.Register(item => item is AbstractHopper);
+            ItemDiskStorageProvider.Blacklist.Add(item => item is AbstractDisk or IndustryDisk or StorageDrive or AbstractHopper
+                || item.identifier == StorageTerminal.ItemId || AbstractBus.IsBus(item));
             Log = new ModLog(manifest);
             Log.Log($"{manifest.Name} v{manifest.ModVersion} loaded.");
         }
@@ -37,7 +37,7 @@ namespace DigitalLogistics
             ModHelper.AddDebugFunction(Manifest.ID, CustomUIDebugPanel.CATEGORY_SPECIAL,
                 "DigitalLogistics", DebugMenu.Open, tall: true);
             ModHook.OnModItemDirectoryInit += RegisterItems;
-            ModHook.OnCreateTooltipLate += StorageDisk.AddTooltip;
+            ModHook.OnCreateTooltipLate += AbstractDisk.AddTooltip;
             ModHook.OnGameLoadedInit += LogisticsSession.Reset;
             ModHook.OnGameLoadedEarly += LogisticsSession.LoadConfigurations;
             ModHook.OnGameLoadedLate += LogisticsSession.FinishLoad;
@@ -53,7 +53,7 @@ namespace DigitalLogistics
             ModHelper.RemoveDebugFunctions(Manifest.ID);
             DebugMenu.Close();
             ModHook.OnModItemDirectoryInit -= RegisterItems;
-            ModHook.OnCreateTooltipLate -= StorageDisk.AddTooltip;
+            ModHook.OnCreateTooltipLate -= AbstractDisk.AddTooltip;
             ModHook.OnGameLoadedInit -= LogisticsSession.Reset;
             ModHook.OnGameLoadedEarly -= LogisticsSession.LoadConfigurations;
             ModHook.OnGameLoadedLate -= LogisticsSession.FinishLoad;
@@ -69,18 +69,19 @@ namespace DigitalLogistics
             directory.Add(StorageTerminal.ItemId, StorageTerminal.Create);
             directory.Add(IndustryTerminal.ItemId, IndustryTerminal.Create);
             directory.Add(IndustryDisk.ItemId, IndustryDisk.Create);
-            StorageDisk.RegisterTiers(directory, ItemDisk.FamilyId, ItemDisk.Create);
-            StorageDisk.RegisterTiers(directory, FluidDisk.FamilyId, FluidDisk.Create);
+            AbstractDisk.RegisterTiers(directory, ItemDisk.FamilyId, ItemDisk.Create);
+            AbstractDisk.RegisterTiers(directory, FluidDisk.FamilyId, FluidDisk.Create);
             StorageDrive.RegisterVariants(directory);
-            Hopper.Register(directory);
-            directory.Add(FluidStorageBus.ItemId, FluidStorageBus.Create);
-            directory.Add(FluidIOBus.InputId, () => FluidIOBus.Create(FluidIOBus.InputId));
-            directory.Add(FluidIOBus.OutputId, () => FluidIOBus.Create(FluidIOBus.OutputId));
-            directory.Add(FluidIOBus.InputOutputId, () => FluidIOBus.Create(FluidIOBus.InputOutputId));
-            directory.Add(StorageBus.ItemId, StorageBus.Create);
-            directory.Add(IOBus.InputId, () => IOBus.Create(IOBus.InputId));
-            directory.Add(IOBus.OutputId, () => IOBus.Create(IOBus.OutputId));
-            directory.Add(IOBus.InputOutputId, () => IOBus.Create(IOBus.InputOutputId));
+            directory.Add(ItemHopper.ItemId, () => new ItemHopper());
+            directory.Add(FluidHopper.ItemId, () => new FluidHopper());
+            directory.Add(FluidStorageBus.ItemId, () => new FluidStorageBus());
+            directory.Add(FluidInputBus.ItemId, () => new FluidInputBus());
+            directory.Add(FluidOutputBus.ItemId, () => new FluidOutputBus());
+            directory.Add(FluidInputOutputBus.ItemId, () => new FluidInputOutputBus());
+            directory.Add(StorageBus.ItemId, () => new StorageBus());
+            directory.Add(InputBus.ItemId, () => new InputBus());
+            directory.Add(OutputBus.ItemId, () => new OutputBus());
+            directory.Add(InputOutputBus.ItemId, () => new InputOutputBus());
         }
     }
 }

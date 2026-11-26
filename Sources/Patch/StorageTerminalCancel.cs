@@ -1,4 +1,4 @@
-using DigitalLogistics.Controller;
+using DigitalLogistics.UI.Controller;
 using HarmonyLib;
 
 namespace DigitalLogistics.Patch

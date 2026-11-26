@@ -1,5 +1,6 @@
 using System.Linq;
 using DigitalLogistics.Item;
+using DigitalLogistics.Item.Controller;
 using UnityEngine;
 using UnityEngine.UI;
 using static DigitalLogistics.UI.Common.MachineryControlFactory;
@@ -35,11 +36,11 @@ namespace DigitalLogistics.UI
 
         private void OnEnable()
         {
-            StorageDrive.IndustryDisksChanged += Refresh;
+            StorageDriveController.IndustryDisksChanged += Refresh;
             Refresh();
         }
 
-        private void OnDisable() => StorageDrive.IndustryDisksChanged -= Refresh;
+        private void OnDisable() => StorageDriveController.IndustryDisksChanged -= Refresh;
 
         private void Refresh()
         {
@@ -51,7 +52,7 @@ namespace DigitalLogistics.UI
                 Destroy(row.gameObject);
             }
 
-            var disks = StorageDrive.MountedIndustryDisks().OrderBy(disk => disk.uniqueId).ToArray();
+            var disks = StorageDriveController.MountedIndustryDisks().OrderBy(disk => disk.uniqueId).ToArray();
             if (disks.Length == 0)
                 AddRow(DigitalLogistics.Localize("ui.industry_terminal.no_disks"), null);
             foreach (var disk in disks)
@@ -71,7 +72,7 @@ namespace DigitalLogistics.UI
             var size = root.GetComponent<LayoutElement>() ?? root.AddComponent<LayoutElement>();
             size.minHeight = size.preferredHeight = 40;
             row.button.interactable = disk != null;
-            if (disk != null) row.button.onClick.AddListener(disk.OpenArea);
+            if (disk != null) row.button.onClick.AddListener(disk.Controller.OpenArea);
         }
     }
 }

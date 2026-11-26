@@ -21,19 +21,19 @@ namespace DigitalLogistics.Storage.Disks
             finally { snapshotRoot = null; }
 
             string payload = DiskPayloadCodec.Encode(text => text.Write(snapshot), false, out _);
-            ModHelper.SetModData(ModId, Key(disk.GetOrCreateDiskId()), payload);
+            ModHelper.SetModData(ModId, Key(disk.Controller.GetOrCreateDiskId()), payload);
         }
 
         internal static bool Restore(IndustryDisk disk)
         {
-            if (disk.DiskId is not Guid id) return false;
+            if (disk.Controller.DiskId is not Guid id) return false;
             string payload = ModHelper.GetModData(ModId, Key(id))
                 ?? throw new InvalidOperationException($"Missing industry disk snapshot {id:D}.");
             string snapshot = DiskPayloadCodec.Decode(payload, text => text.ReadToEnd());
             restoringDisk = disk;
             try
             {
-                var carrier = ItemSerialization.DecodeSnapshot(snapshot, root => disk.TakeArea((IndustryDisk)root));
+                var carrier = ItemSerialization.DecodeSnapshot(snapshot, root => disk.Controller.TakeArea((IndustryDisk)root));
                 carrier.uniqueId = 0;
                 carrier.Destroy();
             }

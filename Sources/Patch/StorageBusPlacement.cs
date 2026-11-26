@@ -8,7 +8,7 @@ namespace DigitalLogistics.Patch
     {
         private static void Postfix(GameItem item, GameInventory inv, ref bool __result)
         {
-            if (Bus.IsBus(item) && GeneralHelper.IsItemOwned(item))
+            if (AbstractBus.IsBus(item) && GeneralHelper.IsItemOwned(item))
                 __result = inv == null || !inv.IsTag(HopperHelper.NO_HOPPER_INVENTORY_TAG);
         }
     }

@@ -1,4 +1,4 @@
-using DigitalLogistics.Controller;
+using DigitalLogistics.UI.Controller;
 using UnityEngine;
 
 namespace DigitalLogistics.UI

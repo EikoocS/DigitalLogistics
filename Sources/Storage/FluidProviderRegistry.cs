@@ -23,9 +23,9 @@ namespace DigitalLogistics.Storage
         {
             if (ItemAccess.IsBlocked(item)) return null;
             var disk = item as FluidDisk;
-            var data = disk?.GetStorage();
+            var data = disk?.Controller.GetStorage();
             if (disk != null && data == null) return null;
-            object identity = disk == null ? item : disk.DiskId.Value;
+            object identity = disk == null ? item : disk.Controller.DiskId.Value;
             if (links.TryGetValue(identity, out var existing))
             {
                 existing.Owners.Add(item);
@@ -34,13 +34,13 @@ namespace DigitalLogistics.Storage
             var link = new Link
             {
                 Identity = identity,
-                Key = disk == null ? "fluid:" + item.GetUniqueID() : "fluid.disk:" + disk.DiskId.Value.ToString("D"),
-                Name = disk == null ? item.GetDisplayName(preferCustomName: true) : disk.DiskName
+                Key = disk == null ? "fluid:" + item.GetUniqueID() : "fluid.disk:" + disk.Controller.DiskId.Value.ToString("D"),
+                Name = disk == null ? item.GetDisplayName(preferCustomName: true) : disk.Controller.DiskName
             };
             link.Owners.Add(item);
             link.Provider = disk == null
                 ? new ContainerStorageProvider(item, link.Name)
-                : new FluidDiskStorageProvider(disk.DiskId.Value, data, disk,
+                : new FluidDiskStorageProvider(disk.Controller.DiskId.Value, data, disk,
                     () => link.Owners.Any(owner => !ItemAccess.IsPinnedOrBlocked(owner)));
             links.Add(identity, link);
             return link;

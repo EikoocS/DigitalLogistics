@@ -76,7 +76,7 @@
     <Folder Include="Books\" />
     <Folder Include="LootTables\" />
     <Folder Include="Sounds\" />
-    <Folder Include="Sources\Controller\" />
+    <Folder Include="Sources\UI\Controller\" />
     <Folder Include="Sources\Patch\" />
   </ItemGroup>
 
