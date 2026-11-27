@@ -1,35 +1,42 @@
 using System;
 using DigitalLogistics.Item;
+using DigitalLogistics.Storage.Disk;
+using DigitalLogistics.Storage.Items;
 
-namespace DigitalLogistics.Storage.Disks
+namespace DigitalLogistics.Persistence
 {
     internal static class IndustryDiskStore
     {
         [ThreadStatic] private static IndustryDisk snapshotRoot;
         [ThreadStatic] private static IndustryDisk restoringDisk;
 
-        private static string Key(Guid id) => $"industry.disk.{id:D}";
-        private static string ModId => DigitalLogistics.Instance.Manifest.ID;
-
         internal static bool IncludesContents(IndustryDisk disk) => ReferenceEquals(snapshotRoot, disk);
 
         internal static void Save(IndustryDisk disk)
         {
+            int uid = disk.GetUniqueID();
             string snapshot;
             snapshotRoot = disk;
             try { snapshot = ItemSerialization.EncodeSnapshot(disk); }
             finally { snapshotRoot = null; }
 
-            string payload = DiskPayloadCodec.Encode(text => text.Write(snapshot), false, out _);
-            ModHelper.SetModData(ModId, Key(disk.Controller.GetOrCreateDiskId()), payload);
+            var layout = DiskStore.GetLayout(uid) ?? new DiskLayout();
+            if (layout.Partitions.Count == 0)
+            {
+                layout.Partitions.Add(Guid.NewGuid());
+                DiskStore.SetLayout(uid, layout);
+            }
+            DiskStore.WriteSnapshot(layout.Partitions[0], new IndustryDiskData(snapshot).Encode());
         }
 
         internal static bool Restore(IndustryDisk disk)
         {
-            if (disk.Controller.DiskId is not Guid id) return false;
-            string payload = ModHelper.GetModData(ModId, Key(id))
+            var layout = DiskStore.GetLayout(disk.uniqueId);
+            if (layout == null || layout.Partitions.Count == 0) return false;
+            var id = layout.Partitions[0];
+            string payload = DiskStore.ReadSnapshot(id)
                 ?? throw new InvalidOperationException($"Missing industry disk snapshot {id:D}.");
-            string snapshot = DiskPayloadCodec.Decode(payload, text => text.ReadToEnd());
+            string snapshot = IndustryDiskData.Decode(payload).Snapshot;
             restoringDisk = disk;
             try
             {

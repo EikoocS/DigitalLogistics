@@ -7,7 +7,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
-namespace DigitalLogistics.Storage.Disks
+namespace DigitalLogistics.Storage.Items
 {
     internal static class ItemSerialization
     {

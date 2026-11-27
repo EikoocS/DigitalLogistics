@@ -1,8 +1,8 @@
 using DigitalLogistics.Buses;
 using DigitalLogistics.Hoppers;
 using DigitalLogistics.Item.Controller;
+using DigitalLogistics.Persistence;
 using DigitalLogistics.Storage;
-using DigitalLogistics.Storage.Disks;
 using DigitalLogistics.Tracing;
 using DigitalLogistics.UI;
 
@@ -50,13 +50,13 @@ namespace DigitalLogistics
             ModDataDebugView.Close();
             ModDataDebugEdits.Clear();
             Stop(saveIndustry: false);
-            StorageDiskStore.Clear();
+            DiskStore.Clear();
         }
 
         internal static void Save()
         {
             StorageDriveController.SaveIndustryDisks();
-            StorageDiskStore.Save();
+            DiskStore.Save();
             if (DigitalLogistics.Instance.Enabled)
             {
                 BusConfigurationStore.Save();

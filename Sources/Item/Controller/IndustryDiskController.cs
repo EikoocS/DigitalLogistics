@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DigitalLogistics.Patch;
-using DigitalLogistics.Storage.Disks;
+using DigitalLogistics.Persistence;
 using DigitalLogistics.UI;
 
 namespace DigitalLogistics.Item.Controller
@@ -11,14 +11,11 @@ namespace DigitalLogistics.Item.Controller
         internal const int MaxSide = 20;
         private const int InitialSide = 6;
         private const int IngotBasePrice = 50;
-        private const string DiskIdTag = "DIGITAL_LOGISTICS_INDUSTRY_DISK_UUID_STRING";
         private const string ColumnsTag = "DIGITAL_LOGISTICS_INDUSTRY_COLUMNS";
         private const string RowsTag = "DIGITAL_LOGISTICS_INDUSTRY_ROWS";
 
         private IndustryAreaUI ui;
         public IndustryDisk Item { get; }
-        internal Guid? DiskId => Item.state.dict.TryGetValue(DiskIdTag, out var tag)
-            && Guid.TryParse(tag.GetString(), out var id) ? id : null;
         internal bool IsMaterialized => ui != null;
         internal int Columns => ui.Area.inventoryShape.width;
         internal int Rows => ui.Area.inventoryShape.height;
@@ -69,14 +66,6 @@ namespace DigitalLogistics.Item.Controller
             AttachArea(area);
         }
 
-        internal Guid GetOrCreateDiskId()
-        {
-            if (DiskId is Guid id) return id;
-            id = Guid.NewGuid();
-            Item.ModifyTag(DiskIdTag, tag => tag.Enable().SetString(id.ToString("D")), skipValidate: true);
-            return id;
-        }
-
         internal void Mount()
         {
             if (IsMaterialized) return;
@@ -88,7 +77,7 @@ namespace DigitalLogistics.Item.Controller
             catch (Exception error)
             {
                 if (IsMaterialized) DisposeArea();
-                DigitalLogistics.Instance.Log.Error($"Failed to mount industry disk {DiskId}: {error}");
+                DigitalLogistics.Instance.Log.Error($"Failed to mount industry disk {Item.uniqueId}: {error}");
             }
         }
 

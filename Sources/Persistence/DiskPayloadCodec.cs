@@ -3,7 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using DigitalLogistics.Tracing;
 
-namespace DigitalLogistics.Storage.Disks
+namespace DigitalLogistics.Persistence
 {
     internal static class DiskPayloadCodec
     {

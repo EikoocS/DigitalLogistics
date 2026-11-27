@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Item;
+using DigitalLogistics.Item.Controller;
+using DigitalLogistics.Storage.Disk;
 using DigitalLogistics.Storage.Providers;
 
 namespace DigitalLogistics.Storage
@@ -22,10 +24,22 @@ namespace DigitalLogistics.Storage
         internal static Link Acquire(GameItem item)
         {
             if (ItemAccess.IsBlocked(item)) return null;
-            var disk = item as FluidDisk;
-            var data = disk?.Controller.GetStorage();
-            if (disk != null && data == null) return null;
-            object identity = disk == null ? item : disk.Controller.DiskId.Value;
+            return Acquire(item, item, "fluid:" + item.GetUniqueID(), item.GetDisplayName(preferCustomName: true),
+                link => new ContainerStorageProvider(item, link.Name));
+        }
+
+        internal static Link AcquireDisk(FluidDiskController controller, Guid id, FluidDiskData data)
+        {
+            var disk = (FluidDisk)controller.Item;
+            var name = string.IsNullOrWhiteSpace(data.Name) ? controller.DiskName : data.Name;
+            return Acquire(disk, id, $"fluid.disk:{id:D}", name, link => new FluidDiskStorageProvider(id, data, disk,
+                link.Name,
+                () => link.Owners.Any(owner => !ItemAccess.IsPinnedOrBlocked(owner))));
+        }
+
+        private static Link Acquire(GameItem item, object identity, string key, string name,
+            Func<Link, FluidStorageProvider> create)
+        {
             if (links.TryGetValue(identity, out var existing))
             {
                 existing.Owners.Add(item);
@@ -34,14 +48,11 @@ namespace DigitalLogistics.Storage
             var link = new Link
             {
                 Identity = identity,
-                Key = disk == null ? "fluid:" + item.GetUniqueID() : "fluid.disk:" + disk.Controller.DiskId.Value.ToString("D"),
-                Name = disk == null ? item.GetDisplayName(preferCustomName: true) : disk.Controller.DiskName
+                Key = key,
+                Name = name
             };
             link.Owners.Add(item);
-            link.Provider = disk == null
-                ? new ContainerStorageProvider(item, link.Name)
-                : new FluidDiskStorageProvider(disk.Controller.DiskId.Value, data, disk,
-                    () => link.Owners.Any(owner => !ItemAccess.IsPinnedOrBlocked(owner)));
+            link.Provider = create(link);
             links.Add(identity, link);
             return link;
         }

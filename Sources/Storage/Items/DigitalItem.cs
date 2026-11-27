@@ -1,6 +1,6 @@
 using System;
 using DigitalLogistics.Storage;
-using DigitalLogistics.Storage.Disks;
+using DigitalLogistics.Storage.Disk;
 using DigitalLogistics.Storage.Providers;
 
 namespace DigitalLogistics.Storage.Items
@@ -8,10 +8,10 @@ namespace DigitalLogistics.Storage.Items
     public sealed class DigitalItem : CachedItem, IStoredItem
     {
         private readonly ItemDiskStorageProvider provider;
-        private readonly StorageDiskData.Entry entry;
+        private readonly ItemDiskData.Entry entry;
         public ItemStorageProvider Provider => provider;
 
-        internal DigitalItem(ItemDiskStorageProvider provider, StorageDiskData.Entry entry)
+        internal DigitalItem(ItemDiskStorageProvider provider, ItemDiskData.Entry entry)
         {
             this.provider = provider;
             this.entry = entry;

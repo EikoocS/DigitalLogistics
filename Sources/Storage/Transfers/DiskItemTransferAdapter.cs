@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
-using DigitalLogistics.Storage.Disks;
+using DigitalLogistics.Persistence;
+using DigitalLogistics.Storage.Disk;
 using DigitalLogistics.Storage.Items;
 using DigitalLogistics.Storage.Providers;
 
@@ -9,12 +10,11 @@ namespace DigitalLogistics.Storage.Transfers
     internal sealed class DiskItemTransferAdapter : ItemTransferable
     {
         private readonly Guid diskId;
-        private readonly StorageDiskData data;
-        private readonly int capacity;
+        private readonly ItemDiskData data;
         private readonly Func<bool> canAccess;
 
-        internal DiskItemTransferAdapter(Guid diskId, StorageDiskData data, int capacity, Func<bool> canAccess) =>
-            (this.diskId, this.data, this.capacity, this.canAccess) = (diskId, data, capacity, canAccess);
+        internal DiskItemTransferAdapter(Guid diskId, ItemDiskData data, Func<bool> canAccess) =>
+            (this.diskId, this.data, this.canAccess) = (diskId, data, canAccess);
 
         public bool CanProvide(TransferExpression<GameItem> expression) => Find(expression) != null;
 
@@ -26,14 +26,14 @@ namespace DigitalLogistics.Storage.Transfers
                 {
                     entry.Count -= (int)moved;
                     if (entry.Count == 0) data.Items.Remove(entry);
-                    StorageDiskStore.Set(diskId, data);
+                    DiskStore.SetPartition(diskId, data);
                 });
         }
 
         public bool CanAccept(TransferOffer<GameItem> offer)
         {
             if (!canAccess() || Equals(offer.Origin.Storage, diskId) || offer.Available <= 0) return false;
-            int free = capacity - data.UsedCells;
+            int free = data.CapacityCells - data.UsedCells;
             return offer is DiskItemOffer disk ? disk.Cells > 0 && disk.Cells <= free : free > 0;
         }
 
@@ -42,7 +42,7 @@ namespace DigitalLogistics.Storage.Transfers
             if (!canAccess() || Equals(offer.Origin.Storage, diskId) || offer is not ItemTransferOffer itemOffer)
                 return default;
             int amount = itemOffer.GetAmount(max);
-            int free = capacity - data.UsedCells;
+            int free = data.CapacityCells - data.UsedCells;
             if (amount <= 0 || free <= 0) return default;
 
             int cells;
@@ -65,18 +65,18 @@ namespace DigitalLogistics.Storage.Transfers
                 if (!itemOffer.Output.Consume(amount)) return default;
             }
 
-            data.Items.Add(new StorageDiskData.Entry
+            data.Items.Add(new ItemDiskData.Entry
             {
                 Id = PlayerStore.Instance.GetUniqueID(),
                 Count = amount,
                 Cells = cells,
                 Item = encoded
             });
-            StorageDiskStore.Set(diskId, data);
+            DiskStore.SetPartition(diskId, data);
             return TransferReceipt.Moved(amount);
         }
 
-        private StorageDiskData.Entry Find(TransferExpression<GameItem> expression) => canAccess()
+        private ItemDiskData.Entry Find(TransferExpression<GameItem> expression) => canAccess()
             ? data.Items.FirstOrDefault(entry => entry.Count > 0 && expression.Allows((diskId, entry.Id))
                 && DiskItemOffer.Matches(entry, expression)) : null;
 
@@ -95,19 +95,19 @@ namespace DigitalLogistics.Storage.Transfers
 
     internal sealed class DiskItemOffer : ItemTransferOffer
     {
-        private readonly StorageDiskData.Entry entry;
+        private readonly ItemDiskData.Entry entry;
 
         internal string Encoded => entry.Item;
         internal int Cells => entry.Cells;
 
-        internal DiskItemOffer((object Storage, object Candidate) origin, StorageDiskData.Entry entry,
+        internal DiskItemOffer((object Storage, object Candidate) origin, ItemDiskData.Entry entry,
             Func<long> available, Action<long> commit)
             : base(origin, available, () => new ItemInstanceLease(ItemSerialization.Decode(entry.Item, entry.Count), true),
                 commit) => this.entry = entry;
 
         internal override bool Matches(TransferExpression<GameItem> expression) => Matches(entry, expression);
 
-        internal static bool Matches(StorageDiskData.Entry entry, TransferExpression<GameItem> expression) =>
+        internal static bool Matches(ItemDiskData.Entry entry, TransferExpression<GameItem> expression) =>
             !expression.NeedsItemView && !expression.NeedsValue ? expression.MatchesItem(null)
                 : ItemSerialization.Inspect(entry.Item, entry.Count, item =>
                     expression.MatchesItem(() => new PhysicalItem(item)) && expression.MatchesValue(() => item));

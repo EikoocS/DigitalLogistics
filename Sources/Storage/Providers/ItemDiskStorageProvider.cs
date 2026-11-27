@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Filtering;
 using DigitalLogistics.Storage;
-using DigitalLogistics.Storage.Disks;
+using DigitalLogistics.Persistence;
+using DigitalLogistics.Storage.Disk;
 using DigitalLogistics.Storage.Items;
 
 namespace DigitalLogistics.Storage.Providers
@@ -20,16 +21,14 @@ namespace DigitalLogistics.Storage.Providers
                 || item.identifier == "luxury_supply_crate"
         };
 
-        private readonly StorageDiskData data;
+        private readonly ItemDiskData data;
         private readonly Guid diskId;
-        private readonly int capacity;
 
-        internal ItemDiskStorageProvider(Guid diskId, StorageDiskData data, int capacity, string name,
+        internal ItemDiskStorageProvider(Guid diskId, ItemDiskData data, string name,
             CachedItemExpression filter, Func<bool> canAccess) : base(canAccess)
         {
             this.diskId = diskId;
             this.data = data;
-            this.capacity = capacity;
             Name = name;
             Filter = filter;
             Refresh();
@@ -66,7 +65,7 @@ namespace DigitalLogistics.Storage.Providers
             if (hasChildren && item.unitCount != 1) return StorageInputResult.Empty;
             string encoded = ItemSerialization.Encode(item);
             var existing = hasChildren ? null : FindStack(item, encoded);
-            StorageDiskData.Entry entry;
+            ItemDiskData.Entry entry;
             if (existing == null)
             {
                 int cells = 0;
@@ -74,9 +73,9 @@ namespace DigitalLogistics.Storage.Providers
                 for (int y = 0; y < shape.height; y++)
                     for (int x = 0; x < shape.width; x++)
                         if (shape.GetLocal(x, y) == 1) cells++;
-                if (cells <= 0 || cells > capacity - data.UsedCells)
+                if (cells <= 0 || cells > data.CapacityCells - data.UsedCells)
                     return StorageInputResult.Empty;
-                entry = new StorageDiskData.Entry
+                entry = new ItemDiskData.Entry
                 {
                     Id = PlayerStore.Instance.GetUniqueID(),
                     Cells = cells,
@@ -96,7 +95,7 @@ namespace DigitalLogistics.Storage.Providers
             return new StorageInputResult(moved, new[] { stored });
         }
 
-        private StorageDiskData.Entry FindStack(GameItem item, string encoded)
+        private ItemDiskData.Entry FindStack(GameItem item, string encoded)
         {
             if (item.mayStackItemFunc == null) return null;
             foreach (var candidate in data.Items)
@@ -109,7 +108,7 @@ namespace DigitalLogistics.Storage.Providers
             return null;
         }
 
-        internal StorageOutput PrepareOutput(StorageDiskData.Entry entry)
+        internal StorageOutput PrepareOutput(ItemDiskData.Entry entry)
         {
             if (!Contains(entry.Id)) return null;
             return new StorageOutput(new ItemInstanceLease(ItemSerialization.Decode(entry.Item, entry.Count), true),
@@ -121,9 +120,9 @@ namespace DigitalLogistics.Storage.Providers
                 });
         }
 
-        private CachedItem UpdateIndex(StorageDiskData.Entry entry)
+        private CachedItem UpdateIndex(ItemDiskData.Entry entry)
         {
-            StorageDiskStore.Set(diskId, data);
+            DiskStore.SetPartition(diskId, data);
             if (entry.Count == 0)
             {
                 Remove(entry.Id);

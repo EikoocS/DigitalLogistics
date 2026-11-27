@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DigitalLogistics.Filtering;
-using DigitalLogistics.Storage.Disks;
+using DigitalLogistics.Storage.Disk;
 using DigitalLogistics.Storage.Providers;
 using DigitalLogistics.Item;
 
@@ -60,23 +59,23 @@ namespace DigitalLogistics.Storage
             link.Provider.Dispose();
         }
 
-        internal static ItemDiskStorageProvider AcquireDisk(Guid id, StorageDiskData data, int capacity,
-            string name, CachedItemExpression filter, GameItem owner)
+        internal static ItemDiskStorageProvider AcquireDisk(Guid id, ItemDiskData data, string name, GameItem owner)
         {
             if (disks.TryGetValue(id, out var link))
             {
                 if (link.Owners.Count == 0)
                 {
                     link.Provider.Name = name;
-                    link.Provider.Filter = filter;
+                    link.Provider.Filter = data.ReadFilter();
+                    link.Provider.Priority = data.Priority;
                 }
                 link.Owners.Add(owner);
                 return link.Provider;
             }
             link = new DiskLink();
             link.Owners.Add(owner);
-            link.Provider = new ItemDiskStorageProvider(id, data, capacity, name, filter,
-                () => link.Owners.Any(item => !ItemAccess.IsPinnedOrBlocked(item)));
+            link.Provider = new ItemDiskStorageProvider(id, data, name, data.ReadFilter(),
+                () => link.Owners.Any(item => !ItemAccess.IsPinnedOrBlocked(item))) { Priority = data.Priority };
             disks.Add(id, link);
             return link.Provider;
         }
