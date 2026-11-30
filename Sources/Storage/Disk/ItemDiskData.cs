@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
@@ -18,8 +19,22 @@ namespace DigitalLogistics.Storage.Disk
         internal int CapacityCells { get; set; }
 
         [JsonProperty("items")]
-        internal List<Entry> Items { get; private set; } = new();
+        private readonly List<Entry> items = new();
 
-        internal int UsedCells => Items.Sum(item => item.Cells);
+        internal IReadOnlyList<Entry> Items => items;
+        internal int UsedCells => items.Sum(item => item.Cells);
+        internal event Action<Entry> EntryAdded;
+        internal event Action<Entry> EntryRemoved;
+
+        internal void AddEntry(Entry entry)
+        {
+            items.Add(entry);
+            EntryAdded?.Invoke(entry);
+        }
+
+        internal void RemoveEntry(Entry entry)
+        {
+            if (items.Remove(entry)) EntryRemoved?.Invoke(entry);
+        }
     }
 }

@@ -89,8 +89,8 @@ namespace DigitalLogistics.Storage.Providers
             }
 
             if (moved <= 0 || !output.Consume(moved)) return StorageInputResult.Empty;
-            if (existing == null) data.Items.Add(entry);
             entry.Count += moved;
+            if (existing == null) data.AddEntry(entry);
             var stored = UpdateIndex(entry);
             return new StorageInputResult(moved, new[] { stored });
         }
@@ -115,7 +115,7 @@ namespace DigitalLogistics.Storage.Providers
                 moved =>
                 {
                     entry.Count -= moved;
-                    if (entry.Count == 0) data.Items.Remove(entry);
+                    if (entry.Count == 0) data.RemoveEntry(entry);
                     UpdateIndex(entry);
                 });
         }

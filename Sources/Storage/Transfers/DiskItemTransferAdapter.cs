@@ -29,7 +29,7 @@ namespace DigitalLogistics.Storage.Transfers
                     return new DiskItemOffer((diskId, entry.Id), entry, () => canAccess() ? entry.Count : 0, moved =>
                     {
                         entry.Count -= (int)moved;
-                        if (entry.Count == 0) data.Items.Remove(entry);
+                        if (entry.Count == 0) data.RemoveEntry(entry);
                         DiskStore.SetPartition(diskId, data);
                     });
                 };
@@ -70,7 +70,7 @@ namespace DigitalLogistics.Storage.Transfers
                 if (!itemOffer.Output.Consume(amount)) return default;
             }
 
-            data.Items.Add(new ItemDiskData.Entry
+            data.AddEntry(new ItemDiskData.Entry
             {
                 Id = PlayerStore.Instance.GetUniqueID(),
                 Count = amount,
