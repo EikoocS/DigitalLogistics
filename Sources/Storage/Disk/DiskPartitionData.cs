@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using DigitalLogistics.Filtering;
+using DigitalLogistics.Item;
 using DigitalLogistics.Persistence;
 using DigitalLogistics.Tracing;
 using Newtonsoft.Json;
@@ -7,6 +11,21 @@ namespace DigitalLogistics.Storage.Disk
 {
     internal abstract class DiskPartitionData
     {
+        private readonly HashSet<GameItem> owners = new();
+        internal Guid Id { get; set; }
+        protected GameItem AccessibleOwner => owners.FirstOrDefault(owner => !ItemAccess.IsPinnedOrBlocked(owner));
+        internal bool Available => AccessibleOwner != null;
+        internal event Action Changed;
+
+        internal bool Attach(GameItem owner) => owners.Add(owner) && owners.Count == 1;
+        internal bool Detach(GameItem owner) => owners.Remove(owner) && owners.Count == 0;
+
+        internal void SaveChanges()
+        {
+            DiskStore.SetPartition(Id, this);
+            Changed?.Invoke();
+        }
+
         [JsonProperty("name")]
         internal string Name { get; set; } = string.Empty;
 

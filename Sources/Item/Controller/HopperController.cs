@@ -2,8 +2,7 @@ using System;
 using System.Linq;
 using DigitalLogistics.Hoppers;
 using DigitalLogistics.Storage;
-using DigitalLogistics.Storage.Items;
-using DigitalLogistics.Storage.Providers;
+using DigitalLogistics.Storage.Transfers;
 
 namespace DigitalLogistics.Item.Controller
 {
@@ -18,6 +17,7 @@ namespace DigitalLogistics.Item.Controller
 
         private GameInventory parent;
         private LogisticsScheduler.Binding polling;
+        private TransferChannel<GameItem> itemChannel;
         private FluidEndpoint fluidSource;
         private FluidEndpoint fluidTarget;
         private bool restoreSelection;
@@ -116,7 +116,7 @@ namespace DigitalLogistics.Item.Controller
         {
             if (IsFluid && FluidEndpoint.IsContainer(target)) return new GameInventory[] { null };
             return GraphUtils.FindChildrenType<GameInventory>(target?.contentWindow,
-                inventory => InventoryStorageProvider.GetPanel(inventory)?.role != "note").ToArray();
+                inventory => InventoryLinkRegistry.GetPanel(inventory)?.role != "note").ToArray();
         }
 
         internal void SelectSlot(HopperPort port, int index)
@@ -136,6 +136,9 @@ namespace DigitalLogistics.Item.Controller
                 fluidSource = new FluidEndpoint(Input.Target, Input.Inventory);
                 fluidTarget = new FluidEndpoint(Output.Target, Output.Inventory);
             }
+            else
+                itemChannel = new TransferChannel<GameItem>(new InventoryItemTransferAdapter(Input.Inventory),
+                    new InventoryItemTransferAdapter(Output.Inventory));
             polling = LogisticsScheduler.Register(Item, TransferDirection.Local, IsFluid, () => Enabled,
                 () => CanTransfer, TryTransfer);
         }
@@ -144,12 +147,8 @@ namespace DigitalLogistics.Item.Controller
         {
             polling?.Dispose();
             polling = null;
-            if (fluidSource != null)
-            {
-                fluidSource.Dispose();
-                fluidTarget.Dispose();
-                fluidSource = fluidTarget = null;
-            }
+            itemChannel = null;
+            fluidSource = fluidTarget = null;
         }
 
         internal void SetFilter(string filter)
@@ -168,43 +167,21 @@ namespace DigitalLogistics.Item.Controller
 
         private int TransferItems(int limit)
         {
-            int remaining = limit;
-            var expression = Configuration.GetExpression();
-            var inventory = Input.Inventory;
-            var target = Output.Inventory;
             var connection = polling;
-            foreach (var item in inventory.childItems.ToArray())
-            {
-                if (remaining <= 0 || polling != connection) break;
-                if (item.parentInventory != inventory || item is AbstractHopper || AbstractBus.IsBus(item)
-                    || ItemAccess.IsPinnedOrBlocked(item)) continue;
-                if (!expression.Evaluate(new PhysicalItem(item))) continue;
-                while (remaining > 0 && polling == connection && item.parentInventory == inventory)
-                {
-                    int moved = StorageTransfer.TryMoveToInventory(item, target, remaining);
-                    if (moved == 0) break;
-                    remaining -= moved;
-                }
-            }
-            return limit - remaining;
+            itemChannel.Expression = new TransferExpression<GameItem>(item => polling == connection
+                && item is not AbstractHopper && !AbstractBus.IsBus(item)).And(Configuration.GetExpression());
+            return (int)itemChannel.Transfer(limit);
         }
 
         private int TransferFluid(int limit)
         {
-            fluidSource.Refresh();
-            fluidTarget.Refresh();
-            int remaining = limit;
-            var expression = Configuration.GetExpression();
-            var targets = fluidTarget.Providers.ToArray();
             var connection = polling;
-            foreach (var source in fluidSource.Providers.ToArray())
-                foreach (var target in targets)
-                {
-                    if (remaining <= 0 || polling != connection) return limit - remaining;
-                    if (source.Available && expression.Evaluate(source.Content))
-                        remaining -= FluidTransfer.Transfer(source, target, remaining, applyTargetFilter: false).RemovedUL;
-                }
-            return limit - remaining;
+            var sources = fluidSource.GetTransfers();
+            var targets = fluidTarget.GetTransfers();
+            return (int)TransferChannel<GameFluid>.TransferUpToConsumed(
+                TransferNetwork.Fluids.ForMembers(() => sources.Select(entry => entry.Member)),
+                TransferNetwork.Fluids.ForMembers(() => targets.Select(entry => entry.Member)),
+                new TransferExpression<GameFluid>(Configuration.GetExpression()), limit, () => polling == connection);
         }
     }
 }

@@ -41,7 +41,9 @@ namespace DigitalLogistics.Storage.Transfers
         {
             if (!storage.Available || Equals(offer.Origin.Storage, storage.Identity)) return default;
             var current = storage.ReadParts();
-            long amount = Math.Min(Math.Min(offer.Available, storage.CapacityUL - current.Sum()), max ?? long.MaxValue);
+            long currentVolume = current.Sum();
+            long transferable = Math.Min(offer.Available, storage.CapacityUL - currentVolume);
+            long amount = Math.Min(transferable, max ?? long.MaxValue);
             if (amount <= 0) return default;
             // Vanilla filtering and temperature APIs take Int32 volumes.
             int limit = (int)Math.Min(amount, int.MaxValue);
@@ -49,6 +51,16 @@ namespace DigitalLogistics.Storage.Transfers
             var fluidOffer = offer as FluidOffer;
             var source = fluidOffer?.PhysicalSource;
             var target = storage.PhysicalContainer;
+            if (source != null && target != null && amount == transferable)
+            {
+                WaterHelper.TransferLiquid(source, target);
+                source.SyncModifiedState();
+                storage.Synchronize();
+                fluidOffer.MarkWithdrawn();
+                return new TransferReceipt(fluid.VolumeUL - WaterHelper.GetTotalVolume(source),
+                    WaterHelper.GetTotalVolume(target) - currentVolume);
+            }
+
             var parts = fluid is FluidSample sample ? sample.Parts : fluid.PartsUL.ToArray();
             var removed = FluidTransferable.SplitProportionally(parts, fluid.VolumeUL, limit);
             int consumed = removed.Sum();
@@ -132,8 +144,11 @@ namespace DigitalLogistics.Storage.Transfers
                     () => source.storage.Available ? sample.VolumeUL : 0,
                     () => sample, receipt =>
                     {
-                        if (receipt.Consumed > 0) source.Remove(sample, (int)receipt.Consumed, withdrawal);
+                        if (receipt.Consumed > 0 && !withdrawal.AlreadyWithdrawn)
+                            source.Remove(sample, (int)receipt.Consumed, withdrawal);
                     }) => (storage, this.sample, this.withdrawal) = (source.storage, sample, withdrawal);
+
+            internal void MarkWithdrawn() => withdrawal.AlreadyWithdrawn = true;
 
             internal void StageWithdrawal(int[] parts, Action refreshTarget) =>
                 (withdrawal.Parts, withdrawal.RefreshTarget) = (parts, refreshTarget);
@@ -141,6 +156,7 @@ namespace DigitalLogistics.Storage.Transfers
 
         private sealed class Withdrawal
         {
+            internal bool AlreadyWithdrawn;
             internal int[] Parts;
             internal Action RefreshTarget;
         }

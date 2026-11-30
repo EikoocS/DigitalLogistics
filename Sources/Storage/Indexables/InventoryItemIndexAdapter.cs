@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DigitalLogistics.Item;
 
 namespace DigitalLogistics.Storage.Indexables
 {
@@ -9,8 +10,10 @@ namespace DigitalLogistics.Storage.Indexables
         private readonly GameInventory inventory;
         private Action<GameItem> unitAdded;
         private Action<GameItem> unitRemoved;
+        private Action<GameItem> unitChanged;
 
         internal InventoryItemIndexAdapter(GameInventory inventory) => this.inventory = inventory;
+        internal bool Available => !ItemAccess.IsBlocked(inventory.GetParentItem());
 
         public event Action<GameItem> UnitAdded
         {
@@ -24,6 +27,28 @@ namespace DigitalLogistics.Storage.Indexables
             {
                 unitAdded -= value;
                 if (unitAdded == null) inventory.onSlotAddItemEndFunc -= OnAdded;
+            }
+        }
+
+        public event Action<GameItem> UnitChanged
+        {
+            add
+            {
+                if (unitChanged == null)
+                {
+                    inventory.onToggleSlotItemFunc += OnChanged;
+                    inventory.onSlotChangeAmountItemFunc += OnChanged;
+                }
+                unitChanged += value;
+            }
+            remove
+            {
+                unitChanged -= value;
+                if (unitChanged == null)
+                {
+                    inventory.onToggleSlotItemFunc -= OnChanged;
+                    inventory.onSlotChangeAmountItemFunc -= OnChanged;
+                }
             }
         }
 
@@ -42,10 +67,23 @@ namespace DigitalLogistics.Storage.Indexables
             }
         }
 
-        public IEnumerable<GameItem> Enumerate() => inventory.childItems.ToArray();
-        public bool Contains(int id) => inventory.childItems.Any(item => item.uniqueId == id);
+        public IEnumerable<GameItem> Enumerate() => inventory.childItems.Where(Includes).ToArray();
+        public bool Contains(int id) => inventory.childItems.Any(item => item.uniqueId == id && Includes(item));
 
-        private void OnAdded(GameItem item, GameInventory _, SlotMarker __) => unitAdded?.Invoke(item);
+        private bool Includes(GameItem item) =>
+            item.parentInventory == inventory && item.unitCount > 0 && !ItemPinHelper.IsPinned(item);
+
+        internal void NotifyChanged(GameItem item)
+        {
+            if (Includes(item)) unitChanged?.Invoke(item);
+            else unitRemoved?.Invoke(item);
+        }
+
+        private void OnChanged(GameItem item, GameInventory _, SlotMarker __) => NotifyChanged(item);
+        private void OnAdded(GameItem item, GameInventory _, SlotMarker __)
+        {
+            if (Includes(item)) unitAdded?.Invoke(item);
+        }
         private void OnRemoved(GameItem item, GameInventory _, SlotMarker __) => unitRemoved?.Invoke(item);
     }
 }

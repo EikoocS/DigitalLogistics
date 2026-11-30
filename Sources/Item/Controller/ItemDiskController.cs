@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DigitalLogistics.Persistence;
 using DigitalLogistics.Storage.Disk;
 
 namespace DigitalLogistics.Item.Controller
@@ -30,7 +29,7 @@ namespace DigitalLogistics.Item.Controller
             long other = partitions.Where(partition => partition.Id != id).Sum(partition => (long)partition.Data.CapacityCells);
             ValidatePartitionCapacity(capacityCells, data.UsedCells, Item.Capacity - other);
             data.CapacityCells = capacityCells;
-            DiskStore.SetPartition(id, data);
+            data.SaveChanges();
         }
     }
 }

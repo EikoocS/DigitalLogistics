@@ -1,38 +1,34 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DigitalLogistics.Storage.Disk;
+using DigitalLogistics.Storage.Indexables;
 using DigitalLogistics.Storage.Providers;
-using DigitalLogistics.Item;
+using DigitalLogistics.Storage.Transfers;
 
 namespace DigitalLogistics.Storage
 {
-    internal static class SharedProviderRegistry
+    internal static class InventoryLinkRegistry
     {
         internal sealed class InventoryLink
         {
             internal string Key;
             internal string Name;
             internal GameInventory Inventory;
+            private InventoryItemIndexAdapter index;
+            internal InventoryItemTransferAdapter Transfer;
             internal InventoryStorageProvider Provider;
             internal int References;
-        }
 
-        private sealed class DiskLink
-        {
-            internal ItemDiskStorageProvider Provider;
-            internal readonly List<GameItem> Owners = new();
+            internal InventoryStorageProvider GetProvider() => Provider ??= new(index = new(Inventory), Name);
+            internal void OnPinChanged(GameItem item) => index?.NotifyChanged(item);
         }
 
         private static readonly Dictionary<GameInventory, InventoryLink> inventories = new();
-        private static readonly Dictionary<Guid, DiskLink> disks = new();
-        internal static IEnumerable<ItemStorageProvider> Providers => inventories.Values.Select(link => (ItemStorageProvider)link.Provider)
-            .Concat(disks.Values.Where(link => link.Owners.Count > 0).Select(link => link.Provider));
 
         internal static void OnPinChanged(GameItem item)
         {
             if (item.parentInventory is { } inventory && inventories.TryGetValue(inventory, out var link))
-                link.Provider.OnPinChanged(item);
+                link.OnPinChanged(item);
         }
 
         internal static InventoryLink AcquireInventory(GameInventory inventory, GameItem owner)
@@ -44,7 +40,7 @@ namespace DigitalLogistics.Storage
                     Key = GetKey(inventory, owner),
                     Name = GetName(inventory, owner),
                     Inventory = inventory,
-                    Provider = new InventoryStorageProvider(inventory)
+                    Transfer = new InventoryItemTransferAdapter(inventory)
                 };
                 inventories.Add(inventory, link);
             }
@@ -56,50 +52,17 @@ namespace DigitalLogistics.Storage
         {
             if (--link.References > 0) return;
             inventories.Remove(link.Inventory);
-            link.Provider.Dispose();
-        }
-
-        internal static ItemDiskStorageProvider AcquireDisk(Guid id, ItemDiskData data, string name, GameItem owner)
-        {
-            if (disks.TryGetValue(id, out var link))
-            {
-                if (link.Owners.Count == 0)
-                {
-                    link.Provider.Name = name;
-                    link.Provider.Filter = data.ReadFilter();
-                    link.Provider.Priority = data.Priority;
-                }
-                link.Owners.Add(owner);
-                return link.Provider;
-            }
-            link = new DiskLink();
-            link.Owners.Add(owner);
-            link.Provider = new ItemDiskStorageProvider(id, data, name, data.ReadFilter(),
-                () => link.Owners.Any(item => !ItemAccess.IsPinnedOrBlocked(item))) { Priority = data.Priority };
-            disks.Add(id, link);
-            return link.Provider;
-        }
-
-        internal static ItemDiskStorageProvider ReleaseDisk(Guid id, GameItem owner)
-        {
-            var link = disks[id];
-            link.Owners.Remove(owner);
-            if (link.Owners.Count > 0) return null;
-            if (!link.Provider.HasBuiltIndex)
-            {
-                disks.Remove(id);
-                link.Provider.Dispose();
-            }
-            return link.Provider;
+            link.Provider?.Dispose();
         }
 
         internal static void Clear()
         {
-            foreach (var link in inventories.Values) link.Provider.Dispose();
-            foreach (var link in disks.Values) link.Provider.Dispose();
+            foreach (var link in inventories.Values) link.Provider?.Dispose();
             inventories.Clear();
-            disks.Clear();
         }
+
+        internal static MachineryPanel GetPanel(GameInventory inventory) =>
+            (inventory as PixelElement)?.handler?.FindParentElement<MachineryPanel>();
 
         internal static string GetKey(GameInventory inventory, GameItem owner)
         {
@@ -128,7 +91,7 @@ namespace DigitalLogistics.Storage
 
         internal static string GetName(GameInventory inventory, GameItem owner)
         {
-            var panel = InventoryStorageProvider.GetPanel(inventory);
+            var panel = GetPanel(inventory);
             string slotName = panel?.label?.GetText();
             var tabs = (inventory as PixelElement)?.handler?.FindParentElement<MachineryTabs>();
             if (tabs != null && tabs.count > 1)

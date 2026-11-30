@@ -69,7 +69,7 @@ namespace DigitalLogistics.Hoppers
         internal List<string> GetSlotNames() => Slots.Select((slot, index) =>
         {
             string name = slot == null ? Target.GetDisplayName(preferCustomName: true)
-                : SharedProviderRegistry.GetName(slot, Target);
+                : InventoryLinkRegistry.GetName(slot, Target);
             return Slots.Length == 1 ? name : $"{index + 1}. {name}";
         }).ToList();
     }

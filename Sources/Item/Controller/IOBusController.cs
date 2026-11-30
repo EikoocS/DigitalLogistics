@@ -8,8 +8,8 @@ namespace DigitalLogistics.Item.Controller
     internal sealed class IOBusController : AbstractInventoryBusController, ITransferBus
     {
         internal override IEnumerable<object> Configurations => IOBusManager.GetConfigurations(Item);
-        protected override void OnConnected(SharedProviderRegistry.InventoryLink link) => IOBusManager.Acquire(Item, link);
-        protected override void OnDisconnected(SharedProviderRegistry.InventoryLink link) => IOBusManager.Release(Item, link.Inventory);
+        protected override void OnConnected(InventoryLinkRegistry.InventoryLink link) => IOBusManager.Acquire(Item, link);
+        protected override void OnDisconnected(InventoryLinkRegistry.InventoryLink link) => IOBusManager.Release(Item, link.Inventory);
 
         internal IOBusController(AbstractIOBus item) : base(item) { }
         internal static bool CanInput(GameItem item) => item.identifier != OutputBus.ItemId;

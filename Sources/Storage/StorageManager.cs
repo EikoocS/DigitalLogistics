@@ -5,8 +5,10 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using DigitalLogistics.Collections;
 using DigitalLogistics.Filtering;
+using DigitalLogistics.Storage.Disk;
 using DigitalLogistics.Storage.Indexing;
 using DigitalLogistics.Storage.Items;
+using DigitalLogistics.Storage.Providers;
 using DigitalLogistics.Tracing;
 
 namespace DigitalLogistics.Storage
@@ -14,16 +16,19 @@ namespace DigitalLogistics.Storage
     public class StorageManager
     {
         private readonly HashSet<StorageProvider> providers = new HashSet<StorageProvider>();
+        private readonly Dictionary<ItemDiskData, ItemDiskStorageProvider> diskProviders = new();
         public IEnumerable<StorageProvider> Providers => providers;
         public IEnumerable<ItemStorageProvider> ItemProviders => providers.OfType<ItemStorageProvider>();
-        public IEnumerable<FluidStorageProvider> FluidProviders => providers.OfType<FluidStorageProvider>();
         public event Action onChange;
+        internal event Action<int> ItemChanged;
+        private void NotifyItemChanged(int id) => ItemChanged?.Invoke(id);
         internal void NotifyChanged() => onChange?.Invoke();
 
         public void Register(StorageProvider provider)
         {
             if (!providers.Add(provider)) return;
             provider.Changed += NotifyChanged;
+            if (provider is ItemStorageProvider items) items.ItemChanged += NotifyItemChanged;
             NotifyChanged();
         }
 
@@ -31,13 +36,32 @@ namespace DigitalLogistics.Storage
         {
             if (!providers.Remove(provider)) return;
             provider.Changed -= NotifyChanged;
+            if (provider is ItemStorageProvider items) items.ItemChanged -= NotifyItemChanged;
             NotifyChanged();
         }
 
+        internal void RegisterDisk(ItemDiskData partition, string name, CachedItemExpression filter)
+        {
+            if (!diskProviders.TryGetValue(partition, out var provider))
+                diskProviders.Add(partition, provider = new ItemDiskStorageProvider(partition));
+            provider.Name = name;
+            provider.Filter = filter;
+            provider.Priority = partition.Priority;
+            Register(provider);
+        }
+
+        internal void UnregisterDisk(ItemDiskData partition) => Unregister(diskProviders[partition]);
+
         public void Clear()
         {
-            foreach (var provider in providers) provider.Changed -= NotifyChanged;
+            foreach (var provider in providers)
+            {
+                provider.Changed -= NotifyChanged;
+                if (provider is ItemStorageProvider items) items.ItemChanged -= NotifyItemChanged;
+            }
             providers.Clear();
+            foreach (var provider in diskProviders.Values) provider.Dispose();
+            diskProviders.Clear();
             NotifyChanged();
         }
 
@@ -53,21 +77,10 @@ namespace DigitalLogistics.Storage
             Refresh((_) => true);
         }
 
-        internal IEnumerable<CachedItem> SearchForOutput(CachedItemExpression expression,
-            ItemStorageProvider excluded)
-        {
-            foreach (var provider in ItemProviders.OrderByDescending(provider => provider.Priority).ToArray())
-            {
-                if (provider == excluded) continue;
-                foreach (var item in provider.Snapshot())
-                    if (provider.Filter.Evaluate(item) && expression.Evaluate(item)) yield return item;
-            }
-        }
-
         public void Refresh(Func<StorageProvider, bool> providerFilter)
         {
-            foreach (var provider in ItemProviders) 
-            { 
+            foreach (var provider in ItemProviders)
+            {
                 if (providerFilter(provider)) provider.Refresh();
             }
         }

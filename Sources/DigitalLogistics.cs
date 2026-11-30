@@ -1,7 +1,7 @@
 using DigitalLogistics.Item;
 using DigitalLogistics.Patch;
 using DigitalLogistics.Storage;
-using DigitalLogistics.Storage.Providers;
+using DigitalLogistics.Storage.Disk;
 using DigitalLogistics.UI;
 
 namespace DigitalLogistics
@@ -25,7 +25,7 @@ namespace DigitalLogistics
             Manager = new StorageManager();
             SuppressItemClickActivation.Register(AbstractBus.IsBus);
             SuppressItemClickActivation.Register(item => item is AbstractHopper);
-            ItemDiskStorageProvider.Blacklist.Add(item => item is AbstractDisk or IndustryDisk or StorageDrive or AbstractHopper
+            ItemDiskData.Blacklist.Add(item => item is AbstractDisk or IndustryDisk or StorageDrive or AbstractHopper
                 || item.identifier == StorageTerminal.ItemId || AbstractBus.IsBus(item));
             Log = new ModLog(manifest);
             Log.Log($"{manifest.Name} v{manifest.ModVersion} loaded.");

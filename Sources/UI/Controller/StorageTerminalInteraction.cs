@@ -391,10 +391,9 @@ namespace DigitalLogistics.UI.Controller
                 prioritizeOutput: pressedGroup))
             {
                 token.ThrowIfCancellationRequested();
-                var result = StorageTransfer.TryPlace(stored, findSlot, 1);
-                if (result.Amount == 0) continue;
-                ApplyTransfer(result);
-                placedItems.Add(result.PlacedItemId.Value);
+                var placed = TerminalItemTransfer.TryPlace(stored, findSlot, RefreshItem);
+                if (!placed.HasValue) continue;
+                placedItems.Add(placed.Value);
                 return true;
             }
             return false;
@@ -403,15 +402,13 @@ namespace DigitalLogistics.UI.Controller
         internal void InputExternal(GameItem item, int amount)
         {
             if (!CanTakeExternal(item)) return;
-            var result = StorageTransfer.TryInput(item, amount);
-            if (result.Amount > 0) ApplyTransfer(result);
+            TerminalItemTransfer.TryInput(item, amount, RefreshItem);
         }
 
-        private void ApplyTransfer(StorageTransferResult result)
+        private void RefreshItem(int id)
         {
-            if (result.RemainingSource == null) owner.RemoveItem(result.SourceId);
-            else owner.InsertItem(result.RemainingSource);
-            foreach (var item in result.Items) owner.InsertItem(item);
+            if (DigitalLogistics.Manager.FindItem(id) is { } item) owner.InsertItem(item);
+            else owner.RemoveItem(id);
         }
 
         private void ClearHeld()

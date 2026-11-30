@@ -7,9 +7,9 @@ namespace DigitalLogistics.Item.Controller
 {
     internal sealed class FluidStorageBusController : AbstractBusController
     {
-        private readonly Dictionary<GameItem, FluidProviderRegistry.Link> links = new();
+        private readonly HashSet<GameItem> links = new();
         protected override bool HasLinks => links.Count > 0;
-        internal override IEnumerable<object> Configurations => links.Values.Distinct()
+        internal override IEnumerable<object> Configurations => links
             .Select(FluidStorageBusManager.GetConfiguration);
         internal FluidStorageBusController(FluidStorageBus item) : base(item) { }
         protected override bool CanTargetExternal(GameItem target) => target is not AbstractDisk && FluidEndpoint.IsContainer(target);
@@ -17,26 +17,22 @@ namespace DigitalLogistics.Item.Controller
         protected override void UpdateLinks(IEnumerable<GameItem> targets)
         {
             var desired = targets.Where(CanTargetExternal).ToHashSet();
-            foreach (var item in links.Keys.Except(desired).ToArray()) Release(item);
+            foreach (var item in links.Except(desired).ToArray()) Release(item);
             foreach (var item in desired)
             {
-                if (links.ContainsKey(item)) continue;
-                var link = FluidProviderRegistry.Acquire(item);
-                if (link == null) continue;
-                links.Add(item, link);
-                FluidStorageBusManager.Connect(link);
+                if (ItemAccess.IsBlocked(item) || !links.Add(item)) continue;
+                FluidStorageBusManager.Connect(item);
             }
         }
 
         private void Release(GameItem item)
         {
-            FluidStorageBusManager.Disconnect(links[item]);
-            FluidProviderRegistry.Release(links[item], item);
+            FluidStorageBusManager.Disconnect(item);
             links.Remove(item);
         }
         protected override void ClearLinks()
         {
-            foreach (var item in links.Keys.ToArray()) Release(item);
+            foreach (var item in links.ToArray()) Release(item);
         }
     }
 }

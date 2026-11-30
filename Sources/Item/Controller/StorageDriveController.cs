@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Persistence;
 using DigitalLogistics.Storage;
+using DigitalLogistics.Storage.Disk;
+using DigitalLogistics.Storage.Transfers;
 using DigitalLogistics.Tracing;
 
 namespace DigitalLogistics.Item.Controller
@@ -91,46 +93,50 @@ namespace DigitalLogistics.Item.Controller
         private void MountDisk(AbstractDisk disk)
         {
             if (ItemAccess.IsBlocked(disk)) return;
-            if (!disks.TryGetValue(disk, out var mounted)) mounted = new();
+            if (!disks.TryGetValue(disk, out var mounted)) disks.Add(disk, mounted = new());
             if (disk.Controller is ItemDiskController item)
             {
-                foreach (var (id, data) in item.MountPartitions().ToArray())
+                foreach (var (id, partition) in item.MountPartitions().ToArray())
                 {
                     if (mounted.ContainsKey(id)) continue;
-                    var name = string.IsNullOrWhiteSpace(data.Name) ? item.DiskName : data.Name;
-                    var provider = SharedProviderRegistry.AcquireDisk(id, data, name, disk);
-                    DigitalLogistics.Manager.Register(provider);
-                    TrackPartition(disk, mounted, id, provider, () =>
+                    var filter = partition.ReadFilter();
+                    if (partition.Attach(disk))
                     {
-                        var released = SharedProviderRegistry.ReleaseDisk(id, disk);
-                        if (released != null) DigitalLogistics.Manager.Unregister(released);
+                        var name = string.IsNullOrWhiteSpace(partition.Name) ? item.DiskName : partition.Name;
+                        TransferNetwork.Items.Set(partition, new(partition, partition.Priority, filter));
+                        DigitalLogistics.Manager.RegisterDisk(partition, name, filter);
+                    }
+                    TrackPartition(disk, mounted, partition, () =>
+                    {
+                        if (!partition.Detach(disk)) return;
+                        TransferNetwork.Items.Remove(partition);
+                        DigitalLogistics.Manager.UnregisterDisk(partition);
                     });
                 }
             }
             else if (disk.Controller is FluidDiskController fluid)
             {
-                foreach (var (id, data) in fluid.MountPartitions().ToArray())
+                foreach (var (id, partition) in fluid.MountPartitions().ToArray())
                 {
                     if (mounted.ContainsKey(id)) continue;
-                    var link = FluidProviderRegistry.AcquireDisk(fluid, id, data);
-                    DigitalLogistics.Manager.Register(link.Provider);
-                    TrackPartition(disk, mounted, id, link.Provider, () =>
+                    var filter = partition.ReadFilter();
+                    if (partition.Attach(disk))
+                        TransferNetwork.Fluids.Set(partition, new(partition, partition.Priority, filter));
+                    TrackPartition(disk, mounted, partition, () =>
                     {
-                        FluidProviderRegistry.Release(link, disk);
-                        if (link.Owners.Count == 0) DigitalLogistics.Manager.Unregister(link.Provider);
+                        if (partition.Detach(disk)) TransferNetwork.Fluids.Remove(partition);
                     });
                 }
             }
-            if (mounted.Count > 0) disks[disk] = mounted;
         }
 
-        private static void TrackPartition(AbstractDisk disk, Dictionary<Guid, Action> mounted, Guid id,
-            StorageProvider provider, Action release)
+        private static void TrackPartition(AbstractDisk disk, Dictionary<Guid, Action> mounted,
+            DiskPartitionData partition, Action release)
         {
-            provider.Changed += disk.RefreshCapacityStatus;
-            mounted.Add(id, () =>
+            partition.Changed += disk.RefreshCapacityStatus;
+            mounted.Add(partition.Id, () =>
             {
-                provider.Changed -= disk.RefreshCapacityStatus;
+                partition.Changed -= disk.RefreshCapacityStatus;
                 release();
             });
             disk.RefreshCapacityStatus();

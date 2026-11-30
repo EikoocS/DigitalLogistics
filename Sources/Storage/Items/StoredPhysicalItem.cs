@@ -1,4 +1,4 @@
-using DigitalLogistics.Storage;
+using DigitalLogistics.Storage.Transfers;
 using DigitalLogistics.Storage.Providers;
 
 namespace DigitalLogistics.Storage.Items
@@ -13,9 +13,9 @@ namespace DigitalLogistics.Storage.Items
             this.provider = provider;
         }
 
-        public StorageOutput PrepareOutput() => VerifyValidity() ? new(AcquireInstance()) : null;
+        public ItemTransferOffer OpenOffer() => VerifyValidity() ? ItemTransferOffer.ForPhysical(item) : null;
 
         public override bool VerifyValidity() =>
-            !provider.Disposed && provider.Contains(item.uniqueId) && base.VerifyValidity();
+            provider.Available && !ItemPinHelper.IsPinned(item) && base.VerifyValidity() && provider.FindIndexedItem(UniqueId) != null;
     }
 }

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using DigitalLogistics.Filtering;
-using DigitalLogistics.Storage;
+using DigitalLogistics.Storage.Transfers;
 
 namespace DigitalLogistics.Buses
 {
@@ -9,50 +9,57 @@ namespace DigitalLogistics.Buses
         internal sealed class Connection
         {
             internal StorageBusConfiguration Configuration;
-            internal FluidProviderRegistry.Link Link;
+            internal ContainerFluidTransferAdapter Transfer;
+            internal GameItem Container;
             internal int References;
-            internal string DefaultName => Link.Name;
+            internal string DefaultName;
         }
 
-        private static readonly Dictionary<FluidProviderRegistry.Link, Connection> active = new();
-        internal static Connection GetConfiguration(FluidProviderRegistry.Link link) => active[link];
+        private static readonly Dictionary<GameItem, Connection> active = new();
+        internal static Connection GetConfiguration(GameItem container) => active[container];
 
-        internal static void Connect(FluidProviderRegistry.Link link)
+        internal static void Connect(GameItem container)
         {
-            if (!active.TryGetValue(link, out var connection))
+            if (!active.TryGetValue(container, out var connection))
             {
-                var configuration = BusConfigurationStore.GetTarget<StorageBusConfiguration>(link.Key, BusActions.FluidStorage);
-                connection = new Connection { Link = link, Configuration = configuration };
-                active.Add(link, connection);
+                var configuration = BusConfigurationStore.GetTarget<StorageBusConfiguration>(
+                    "fluid:" + container.GetUniqueID(), BusActions.FluidStorage);
+                connection = new Connection
+                {
+                    Container = container,
+                    Transfer = new ContainerFluidTransferAdapter(container),
+                    DefaultName = container.GetDisplayName(preferCustomName: true),
+                    Configuration = configuration
+                };
+                active.Add(container, connection);
                 ApplyConfiguration(connection);
             }
             connection.References++;
         }
 
-        internal static void Disconnect(FluidProviderRegistry.Link link)
+        internal static void Disconnect(GameItem container)
         {
-            var connection = active[link];
+            var connection = active[container];
             if (--connection.References > 0) return;
-            DigitalLogistics.Manager.Unregister(link.Provider);
-            active.Remove(link);
+            TransferNetwork.Fluids.Remove(container);
+            active.Remove(container);
         }
 
         internal static void ApplyConfiguration(Connection connection)
         {
             var configuration = connection.Configuration;
-            var provider = connection.Link.Provider;
-            provider.Name = string.IsNullOrEmpty(configuration.Name) ? connection.DefaultName : configuration.Name;
-            provider.Priority = configuration.Priority;
-            provider.Filter = string.IsNullOrWhiteSpace(configuration.Filter)
-                ? CachedItemExpression.Constant(true) : CachedItemExpressionParser.Parse(configuration.Filter);
-            if (configuration.Disabled) DigitalLogistics.Manager.Unregister(provider);
-            else DigitalLogistics.Manager.Register(provider);
-            DigitalLogistics.Manager.NotifyChanged();
+            if (configuration.Disabled) TransferNetwork.Fluids.Remove(connection.Container);
+            else
+            {
+                var filter = string.IsNullOrWhiteSpace(configuration.Filter)
+                    ? CachedItemExpression.Constant(true) : CachedItemExpressionParser.Parse(configuration.Filter);
+                TransferNetwork.Fluids.Set(connection.Container, new(connection.Transfer, configuration.Priority, filter));
+            }
         }
 
         internal static void Clear()
         {
-            foreach (var connection in active.Values) DigitalLogistics.Manager.Unregister(connection.Link.Provider);
+            foreach (var container in active.Keys) TransferNetwork.Fluids.Remove(container);
             active.Clear();
         }
     }

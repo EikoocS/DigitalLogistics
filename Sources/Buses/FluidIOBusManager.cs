@@ -3,6 +3,7 @@ using System.Linq;
 using DigitalLogistics.Item;
 using DigitalLogistics.Item.Controller;
 using DigitalLogistics.Storage;
+using DigitalLogistics.Storage.Transfers;
 
 namespace DigitalLogistics.Buses
 {
@@ -52,28 +53,18 @@ namespace DigitalLogistics.Buses
 
         private static int Transfer(Connection connection, bool input, int limit)
         {
-            int remaining = limit;
-            connection.Endpoint.Refresh();
-            var local = connection.Endpoint.Providers.ToArray();
-            var network = DigitalLogistics.Manager.FluidProviders.Except(local)
-                .OrderByDescending(provider => provider.Priority).ToArray();
-            var expression = connection.Configuration.GetExpression(connection.DefaultFilter);
-            if (input && connection.Bus.identifier == FluidInputOutputBus.ItemId) expression = expression.Not();
+            var localMembers = connection.Endpoint.GetTransfers();
+            var containers = localMembers.Select(entry => entry.Container).ToHashSet();
             bool avoidMixing = !input && connection.Configuration.AvoidMixing;
-            var sources = input ? local : network;
-            var targets = input ? network : local;
-            foreach (var source in sources)
-            {
-                foreach (var target in targets)
-                {
-                    if (avoidMixing && target.VolumeUL > 0) continue;
-                    if (!source.Available || !expression.Evaluate(source.Content)
-                        || !input && !source.Filter.Evaluate(source.Content)) continue;
-                    remaining -= FluidTransfer.Transfer(source, target, remaining, applyTargetFilter: input).RemovedUL;
-                    if (remaining <= 0) return limit;
-                }
-            }
-            return limit - remaining;
+            var local = TransferNetwork.Fluids.ForMembers(() => localMembers
+                .Where(entry => !avoidMixing || WaterHelper.GetTotalVolume(entry.Container) == 0)
+                .Select(entry => entry.Member));
+            var network = TransferNetwork.Fluids.Excluding(key => key is GameItem container && containers.Contains(container));
+            var filter = connection.Configuration.GetExpression(connection.DefaultFilter);
+            if (input && connection.Bus.identifier == FluidInputOutputBus.ItemId) filter = filter.Not();
+            var expression = new TransferExpression<GameFluid>(filter);
+            return (int)TransferChannel<GameFluid>.TransferUpToConsumed(input ? local : network,
+                input ? network : local, expression, limit);
         }
     }
 }

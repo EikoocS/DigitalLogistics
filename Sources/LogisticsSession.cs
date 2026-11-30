@@ -3,6 +3,7 @@ using DigitalLogistics.Hoppers;
 using DigitalLogistics.Item.Controller;
 using DigitalLogistics.Persistence;
 using DigitalLogistics.Storage;
+using DigitalLogistics.Storage.Transfers;
 using DigitalLogistics.Tracing;
 using DigitalLogistics.UI;
 
@@ -39,8 +40,9 @@ namespace DigitalLogistics
             StorageBusManager.Clear();
             FluidStorageBusManager.Clear();
             DigitalLogistics.Manager.Clear();
-            SharedProviderRegistry.Clear();
-            FluidProviderRegistry.Clear();
+            InventoryLinkRegistry.Clear();
+            TransferNetwork.Items.Clear();
+            TransferNetwork.Fluids.Clear();
             BusConfigurationStore.Clear();
             Loading = false;
         }

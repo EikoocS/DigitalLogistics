@@ -1,10 +1,10 @@
-using DigitalLogistics.Storage;
+using DigitalLogistics.Storage.Transfers;
 
 namespace DigitalLogistics.Storage.Items
 {
-    public interface IStoredItem
+    internal interface IStoredItem
     {
         ItemStorageProvider Provider { get; }
-        StorageOutput PrepareOutput();
+        ItemTransferOffer OpenOffer();
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace DigitalLogistics.Storage.Transfers
@@ -16,9 +17,15 @@ namespace DigitalLogistics.Storage.Transfers
         {
             if (max <= 0 || ReferenceEquals(source, target)) return 0;
             var excluded = new HashSet<(object Storage, object Candidate)>();
-            var expression = Expression.Excluding(excluded);
+            return TransferOffers(target, source.Provide(Expression.Excluding(excluded)), max, excluded);
+        }
+
+        internal static long TransferOffers(Transferable<T> target, IEnumerable<Func<TransferOffer<T>>> candidates,
+            long max, ISet<(object Storage, object Candidate)> excluded = null)
+        {
+            if (max <= 0) return 0;
             long moved = 0;
-            foreach (var openOffer in source.Provide(expression))
+            foreach (var openOffer in candidates)
             {
                 while (moved < max)
                 {
@@ -26,15 +33,34 @@ namespace DigitalLogistics.Storage.Transfers
                     if (offer == null) break;
                     var receipt = target.Accept(offer, max - moved);
                     offer.Complete(receipt);
-                    moved += receipt.Received;
                     if (receipt.Received <= 0)
                     {
-                        excluded.Add(offer.Origin);
+                        excluded?.Add(offer.Origin);
                         break;
                     }
+                    moved += receipt.Received;
                 }
                 if (moved >= max) break;
             }
+            return moved;
+        }
+
+        internal static long TransferUpToConsumed(TransferGroup<T> source, TransferGroup<T> target,
+            TransferExpression<T> expression, long max, Func<bool> canContinue = null)
+        {
+            if (max <= 0 || ReferenceEquals(source, target)) return 0;
+            long moved = 0;
+            foreach (var openOffer in source.Provide(expression))
+                foreach (var member in target.OrderedMembers())
+                {
+                    if (canContinue?.Invoke() == false) return moved;
+                    using var offer = openOffer();
+                    if (offer == null) break;
+                    var receipt = target.Accept(member, offer, max - moved);
+                    offer.Complete(receipt);
+                    moved += receipt.Consumed;
+                    if (moved >= max) return moved;
+                }
             return moved;
         }
     }

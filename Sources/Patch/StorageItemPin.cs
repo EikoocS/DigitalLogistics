@@ -11,7 +11,7 @@ namespace DigitalLogistics.Patch
         private static void Postfix(GameItem item, bool __state)
         {
             if (item == null || __state == ItemPinHelper.IsPinned(item)) return;
-            SharedProviderRegistry.OnPinChanged(item);
+            InventoryLinkRegistry.OnPinChanged(item);
             DigitalLogistics.Manager?.NotifyChanged();
         }
     }

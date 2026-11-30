@@ -39,12 +39,14 @@ namespace DigitalLogistics.Persistence
             var payload = ModHelper.GetModData(ModId, PartitionKey(id));
             if (payload == null) throw new InvalidOperationException($"Missing disk partition {id:D}.");
             var decoded = DiskPartitionData.Decode<T>(payload);
+            decoded.Id = id;
             partitions[id] = decoded;
             return decoded;
         }
 
         internal static void SetPartition(Guid id, DiskPartitionData partition)
         {
+            partition.Id = id;
             partitions[id] = partition;
             dirtyPartitions.Add(id);
         }

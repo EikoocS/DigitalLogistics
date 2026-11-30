@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using DigitalLogistics.Filtering;
+using DigitalLogistics.Storage.Indexables;
 using DigitalLogistics.Storage.Indexing;
 using DigitalLogistics.Storage.Items;
 using DigitalLogistics.Tracing;
@@ -16,49 +17,61 @@ namespace DigitalLogistics.Storage
     {
         private StorageIndex storageIndex = new();
         private StorageIndex rebuildingIndex;
+        private HashSet<int> changedDuringRebuild;
+        private Func<IEnumerable<CachedItem>> readItems;
+        private Func<int, bool> contains;
+        private Action unbind;
         public int Size => Available ? storageIndex.Size : 0;
-        internal bool HasBuiltIndex { get; private set; }
+        internal event Action<int> ItemChanged;
 
-        protected ItemStorageProvider() : this(null) { }
+        protected ItemStorageProvider(Func<bool> canAccess = null) : base(canAccess) { }
 
-        protected ItemStorageProvider(Func<bool> canAccess) : base(canAccess)
+        internal void BindIndex<T>(Indexable<T> source, Func<T, int> getId, Func<T, CachedItem> project)
         {
-            storageIndex.onChange += NotifyChanged;
+            readItems = () => ReadItems(source, getId, project);
+            contains = source.Contains;
+            source.UnitAdded += Update;
+            source.UnitChanged += Update;
+            source.UnitRemoved += Remove;
+            unbind = () =>
+            {
+                source.UnitAdded -= Update;
+                source.UnitChanged -= Update;
+                source.UnitRemoved -= Remove;
+            };
+            Refresh();
+
+            void Update(T unit) => UpdateIndex(getId(unit), project(unit));
+            void Remove(T unit) => UpdateIndex(getId(unit), null);
         }
 
-        protected void Upsert(CachedItem item)
+        private IEnumerable<CachedItem> ReadItems<T>(Indexable<T> source, Func<T, int> getId, Func<T, CachedItem> project)
         {
-            storageIndex.Remove(item.UniqueId);
-            storageIndex.Add(item);
-            rebuildingIndex?.Remove(item.UniqueId);
-            rebuildingIndex?.Add(item);
+            foreach (var unit in source.Enumerate())
+            {
+                if (changedDuringRebuild.Contains(getId(unit))) continue;
+                if (project(unit) is { } item) yield return item;
+            }
         }
 
-        protected void Remove(int uniqueId)
+        private void UpdateIndex(int id, CachedItem item)
         {
-            storageIndex.Remove(uniqueId);
-            rebuildingIndex?.Remove(uniqueId);
-        }
-
-        private void ReplaceIndex(StorageIndex index)
-        {
-            storageIndex.onChange -= NotifyChanged;
-            storageIndex = index;
-            storageIndex.onChange += NotifyChanged;
-            HasBuiltIndex = true;
+            bool changed = storageIndex.Remove(id);
+            if (item != null) changed |= storageIndex.Add(item);
+            if (rebuildingIndex != null)
+            {
+                changedDuringRebuild.Add(id);
+                rebuildingIndex.Remove(id);
+                if (item != null) rebuildingIndex.Add(item);
+            }
+            if (!changed) return;
+            ItemChanged?.Invoke(id);
             NotifyChanged();
         }
 
-        protected sealed override void DisposeCore()
-        {
-            storageIndex.onChange -= NotifyChanged;
-            DisposeItems();
-        }
-
-        protected abstract void DisposeItems();
-        public abstract bool Contains(int uniqueId);
+        protected sealed override void DisposeCore() => unbind?.Invoke();
+        public bool Contains(int uniqueId) => Available && storageIndex.Contains(uniqueId) && contains(uniqueId);
         internal CachedItem FindIndexedItem(int uniqueId) => Available ? storageIndex.Find(uniqueId) : null;
-        protected abstract IEnumerable<CachedItem> ReadItems();
 
         public void Refresh()
         {
@@ -69,40 +82,29 @@ namespace DigitalLogistics.Storage
 
         public IEnumerator RefreshCoroutine(Action onItemProcessed)
         {
-            if (!Available) yield break;
+            if (Disposed || rebuildingIndex != null) yield break;
             rebuildingIndex = new StorageIndex();
+            changedDuringRebuild = new HashSet<int>();
             try
             {
-                foreach (var item in ReadItems())
+                foreach (var item in readItems())
                 {
-                    if (!Available) yield break;
-                    rebuildingIndex.Remove(item.UniqueId);
+                    if (Disposed) yield break;
                     rebuildingIndex.Add(item);
                     onItemProcessed?.Invoke();
                     yield return null;
                 }
-                if (Available) ReplaceIndex(rebuildingIndex);
+                if (!Disposed)
+                {
+                    storageIndex = rebuildingIndex;
+                    NotifyChanged();
+                }
             }
-            finally { rebuildingIndex = null; }
-        }
-
-        internal StorageInputResult TryInput(StorageOutput output, int amount, bool applyFilter)
-        {
-            if (!Available || applyFilter && !Filter.Evaluate(new PhysicalItem(output.Item)))
-                return StorageInputResult.Empty;
-            amount = Math.Min(amount, output.Item.MaxNumRemove());
-            return amount > 0 ? InputCore(output, amount) : StorageInputResult.Empty;
-        }
-
-        protected abstract StorageInputResult InputCore(StorageOutput output, int amount);
-
-        internal IReadOnlyList<CachedItem> Snapshot()
-        {
-            var items = new List<CachedItem>();
-            if (!Available) return items;
-            using var enumerator = storageIndex.GetEnumerator(StorageSort.SortBy.IDENTIFIER, false);
-            while (enumerator.MoveNext()) items.Add(enumerator.Current);
-            return items;
+            finally
+            {
+                rebuildingIndex = null;
+                changedDuringRebuild = null;
+            }
         }
 
         public IAsyncEnumerable<CachedItem> SearchAsync(

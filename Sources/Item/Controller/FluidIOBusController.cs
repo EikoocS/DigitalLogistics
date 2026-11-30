@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Buses;
 using DigitalLogistics.Storage;
-using DigitalLogistics.Storage.Providers;
 
 namespace DigitalLogistics.Item.Controller
 {
@@ -25,7 +24,7 @@ namespace DigitalLogistics.Item.Controller
             {
                 var owner = targetList.FirstOrDefault();
                 if (FluidEndpoint.IsContainer(owner)) desired[owner] = owner;
-                else if (InventoryStorageProvider.GetPanel(Parent)?.role != "note")
+                else if (InventoryLinkRegistry.GetPanel(Parent)?.role != "note")
                     desired[Parent] = owner is GameCharacterItem ? null : owner;
             }
             else
@@ -33,7 +32,7 @@ namespace DigitalLogistics.Item.Controller
                     if (FluidEndpoint.IsContainer(target)) desired[target] = target;
                     else
                         foreach (var inventory in GraphUtils.FindChildrenType<GameInventory>(target.contentWindow))
-                            if (InventoryStorageProvider.GetPanel(inventory)?.role != "note") desired[inventory] = target;
+                            if (InventoryLinkRegistry.GetPanel(inventory)?.role != "note") desired[inventory] = target;
 
             foreach (var key in endpoints.Keys.Except(desired.Keys).ToArray()) Release(key);
             foreach (var entry in desired)
@@ -49,7 +48,6 @@ namespace DigitalLogistics.Item.Controller
         private void Release(object key)
         {
             FluidIOBusManager.Release(Item, endpoints[key]);
-            endpoints[key].Dispose();
             endpoints.Remove(key);
         }
         protected override void ClearLinks()
