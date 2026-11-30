@@ -52,7 +52,9 @@ namespace DigitalLogistics.Item
             UpdateAppearance();
         }
 
-        internal static bool IsBus(GameItem item) => item?.identifier is StorageBus.ItemId
+        internal static bool IsBus(GameItem item) => IsBusIdentifier(item?.identifier);
+
+        internal static bool IsBusIdentifier(string identifier) => identifier is StorageBus.ItemId
             or InputBus.ItemId or OutputBus.ItemId or InputOutputBus.ItemId
             or FluidStorageBus.ItemId or FluidInputBus.ItemId or FluidOutputBus.ItemId or FluidInputOutputBus.ItemId;
 

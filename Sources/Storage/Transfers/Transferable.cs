@@ -37,18 +37,21 @@ namespace DigitalLogistics.Storage.Transfers
     {
         private readonly CachedItemExpression itemFilter;
         private readonly Predicate<T> valueFilter;
+        private readonly Predicate<string> identifierFilter;
         private readonly ISet<(object Storage, object Candidate)> excluded;
 
-        internal TransferExpression(CachedItemExpression itemFilter) : this(itemFilter, null, null) { }
-        internal TransferExpression(Predicate<T> valueFilter) : this(null, valueFilter, null) { }
+        internal TransferExpression(CachedItemExpression itemFilter, Predicate<string> identifierFilter = null)
+            : this(itemFilter, null, identifierFilter, null) { }
+        internal TransferExpression(Predicate<T> valueFilter) : this(null, valueFilter, null, null) { }
 
-        private TransferExpression(CachedItemExpression itemFilter, Predicate<T> valueFilter,
+        private TransferExpression(CachedItemExpression itemFilter, Predicate<T> valueFilter, Predicate<string> identifierFilter,
             ISet<(object Storage, object Candidate)> excluded) =>
-            (this.itemFilter, this.valueFilter, this.excluded) = (itemFilter, valueFilter, excluded);
+            (this.itemFilter, this.valueFilter, this.identifierFilter, this.excluded) =
+            (itemFilter, valueFilter, identifierFilter, excluded);
 
-        internal bool NeedsItemView => itemFilter != null && itemFilter.Tree.Body is not ConstantExpression;
-        internal bool NeedsValue => valueFilter != null;
+        internal bool CanMatch => itemFilter?.Tree.Body is not ConstantExpression { Value: false };
         internal bool Allows((object Storage, object Candidate) origin) => excluded?.Contains(origin) != true;
+        internal bool MatchesIdentifier(Func<string> read) => identifierFilter == null || identifierFilter(read());
         internal bool MatchesItem(Func<CachedItem> read) => itemFilter == null
             || (itemFilter.Tree.Body is ConstantExpression { Value: bool match } ? match
                 : read != null && itemFilter.Evaluate(read()));
@@ -56,9 +59,9 @@ namespace DigitalLogistics.Storage.Transfers
 
         internal TransferExpression<T> And(CachedItemExpression filter) =>
             filter == null || filter.Tree.Body is ConstantExpression { Value: true } ? this
-                : new(itemFilter == null ? filter : itemFilter.And(filter), valueFilter, excluded);
+                : new(itemFilter == null ? filter : itemFilter.And(filter), valueFilter, identifierFilter, excluded);
 
         internal TransferExpression<T> Excluding(ISet<(object Storage, object Candidate)> origins) =>
-            new(itemFilter, valueFilter, origins);
+            new(itemFilter, valueFilter, identifierFilter, origins);
     }
 }

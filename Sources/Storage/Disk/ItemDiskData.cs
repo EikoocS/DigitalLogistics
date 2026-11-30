@@ -16,6 +16,9 @@ namespace DigitalLogistics.Storage.Disk
             public int Count;
             public int Cells;
             public string Item;
+
+            private string identifier;
+            internal string Identifier => identifier ??= ItemSerialization.ReadIdentifier(Item);
         }
 
         [JsonProperty("capacityCells", Required = Required.Always)]
@@ -42,14 +45,22 @@ namespace DigitalLogistics.Storage.Disk
         public IEnumerable<Entry> Enumerate() => items.ToArray();
         public bool Contains(int id) => items.Any(entry => entry.Id == id);
 
-        public bool CanProvide(TransferExpression<GameItem> expression) =>
-            Available && items.Any(entry => Matches(entry, expression));
+        public bool CanProvide(TransferExpression<GameItem> expression)
+        {
+            if (!expression.CanMatch || !Available) return false;
+            foreach (var entry in items)
+            {
+                using var offer = OpenCandidate(entry, expression);
+                if (offer != null) return true;
+            }
+            return false;
+        }
 
         public IEnumerable<Func<TransferOffer<GameItem>>> Provide(TransferExpression<GameItem> expression)
         {
-            if (!Available) yield break;
+            if (!expression.CanMatch || !Available) yield break;
             foreach (var entry in Enumerate())
-                yield return () => Matches(entry, expression) ? OpenOffer(entry) : null;
+                yield return () => OpenCandidate(entry, expression);
         }
 
         internal DiskItemOffer OpenOffer(Entry entry) => Available && entry.Count > 0
@@ -100,8 +111,15 @@ namespace DigitalLogistics.Storage.Disk
             return TransferReceipt.Moved(amount);
         }
 
-        private bool Matches(Entry entry, TransferExpression<GameItem> expression) =>
-            Available && entry.Count > 0 && expression.Allows((this, entry.Id)) && DiskItemOffer.Matches(entry, expression);
+        private DiskItemOffer OpenCandidate(Entry entry, TransferExpression<GameItem> expression)
+        {
+            if (!expression.Allows((this, entry.Id))) return null;
+            var offer = OpenOffer(entry);
+            if (offer == null) return null;
+            bool matches = false;
+            try { return (matches = offer.Matches(expression)) ? offer : null; }
+            finally { if (!matches) offer.Dispose(); }
+        }
 
         private (Entry Stack, string Encoded, int Cells, int Amount) PrepareInput(ItemTransferOffer offer, int amount)
         {

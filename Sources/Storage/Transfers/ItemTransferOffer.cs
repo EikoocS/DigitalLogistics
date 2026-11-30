@@ -7,6 +7,7 @@ namespace DigitalLogistics.Storage.Transfers
     internal class ItemTransferOffer : TransferOffer<GameItem>
     {
         private readonly Lazy<ItemInstanceLease> lease;
+        protected virtual string Identifier => Value.identifier;
 
         internal ItemTransferOffer((object Storage, object Candidate) origin, Func<long> available,
             Func<ItemInstanceLease> open, Action<long> commit = null)
@@ -34,9 +35,12 @@ namespace DigitalLogistics.Storage.Transfers
             if (slot == null) return 0;
             var item = Value;
             amount = Math.Min(amount, Math.Min(slot.numTransfer, item.MaxNumRemove()));
-            if (amount <= 0) return 0;
-            var instance = lease.Value;
-            if (instance.OwnsInstance) item.unitCount = amount;
+            return amount > 0 ? Place(slot, amount, lease.Value) : 0;
+        }
+
+        protected virtual int Place(SlotMarker slot, int amount, ItemInstanceLease instance)
+        {
+            if (instance.OwnsInstance) instance.Item.unitCount = amount;
             int moved = slot.TryAcceptOnce(amount);
             if (moved > 0 && slot.targetItem == null) instance.Detach();
             return moved;
@@ -50,7 +54,8 @@ namespace DigitalLogistics.Storage.Transfers
         internal int GetAmount(long? max) =>
             (int)Math.Clamp(Math.Min(Available, max ?? long.MaxValue), 0, int.MaxValue);
 
-        internal virtual bool Matches(TransferExpression<GameItem> expression) =>
-            expression.MatchesItem(() => new PhysicalItem(Value)) && expression.MatchesValue(() => Value);
+        internal bool Matches(TransferExpression<GameItem> expression) =>
+            expression.CanMatch && expression.MatchesIdentifier(() => Identifier)
+                && expression.MatchesItem(() => new PhysicalItem(Value)) && expression.MatchesValue(() => Value);
     }
 }

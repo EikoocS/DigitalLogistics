@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using DigitalLogistics.Storage.Items;
+using System.Threading;
+using DigitalLogistics.Patch;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -13,6 +14,7 @@ namespace DigitalLogistics.Storage.Items
     {
         [ThreadStatic]
         private static int inspectionDepth;
+        private static int temporaryUid = -1;
         internal static bool Inspecting => inspectionDepth > 0;
 
         [Serializable]
@@ -69,30 +71,42 @@ namespace DigitalLogistics.Storage.Items
             inspectionDepth++;
             try
             {
-                using var lease = new ItemInstanceLease(Decode(json, count), true);
+                using var lease = new ItemInstanceLease(Decode(json, count, null, temporary: true), true);
                 return read(lease.Item);
             }
             finally { inspectionDepth--; }
         }
 
-        internal static GameItem Decode(string json, int count) => Decode(json, count, null);
+        internal static string ReadIdentifier(string json) => JsonUtility.FromJson<ItemData>(json).saveItems[0].identifier;
+
+        internal static ItemInstanceLease OpenTemporary(string json, int count)
+        {
+            inspectionDepth++;
+            try { return new(Decode(json, count, null, temporary: true), true); }
+            finally { inspectionDepth--; }
+        }
+
+        internal static ItemInstanceLease OpenForPlacement(string json, int count) => new(Decode(json, count, null), true);
 
         internal static GameItem DecodeSnapshot(string json, Action<GameItem> attach) => Decode(json, null, attach);
 
-        private static GameItem Decode(string json, int? count, Action<GameItem> attach)
+        private static GameItem Decode(string json, int? count, Action<GameItem> attach, bool temporary = false)
         {
             var data = JsonUtility.FromJson<ItemData>(json);
             Dictionary<int, int> ids = null;
             if (count.HasValue)
             {
-                ids = data.saveItems.ToDictionary(node => node.uniqueId, _ => PlayerStore.Instance.GetUniqueID());
+                ids = data.saveItems.ToDictionary(node => node.uniqueId, _ => temporary
+                    ? Interlocked.Decrement(ref temporaryUid)
+                    : PlayerStore.Instance.GetUniqueID());
                 foreach (var node in data.saveItems) node.uniqueId = ids[node.uniqueId];
                 data.saveItems[0].unitCount = count.Value;
             }
             bool completed = false;
             try
             {
-                var root = SaveManager.DecodeNodes(data.saveItems);
+                var root = count.HasValue ? DecodeItemUidPatch.DecodeNodes(data.saveItems)
+                    : SaveManager.DecodeNodes(data.saveItems);
                 attach?.Invoke(root);
                 foreach (var node in data.saveItems)
                 {

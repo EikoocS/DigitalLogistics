@@ -55,7 +55,8 @@ namespace DigitalLogistics.Buses
             var link = connection.Link;
             var filter = connection.Configuration.GetExpression(connection.DefaultFilter);
             if (input && connection.Bus.identifier == InputOutputBus.ItemId) filter = filter.Not();
-            var expression = new TransferExpression<GameItem>(item => !AbstractBus.IsBus(item)).And(filter);
+            var expression = new TransferExpression<GameItem>(filter, id => !AbstractBus.IsBusIdentifier(id));
+            if (!expression.CanMatch) return 0;
             var network = TransferNetwork.Items.Excluding(key => ReferenceEquals(key, link.Inventory));
             var channel = input
                 ? new TransferChannel<GameItem>(link.Transfer, network, expression)

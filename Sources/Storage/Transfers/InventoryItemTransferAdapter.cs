@@ -42,7 +42,8 @@ namespace DigitalLogistics.Storage.Transfers
             && !ItemAccess.IsBlocked(item) && ItemTransferable.CanMove(item);
 
         private bool CanProvide(GameItem item, TransferExpression<GameItem> expression) =>
-            expression.Allows((inventory, item)) && CanProvide(item)
+            expression.CanMatch && expression.Allows((inventory, item)) && expression.MatchesIdentifier(() => item.identifier)
+                && CanProvide(item)
                 && expression.MatchesItem(() => new PhysicalItem(item)) && expression.MatchesValue(() => item);
 
         private static SlotMarker FindInputSlot(GameInventory inventory, GameItem item, int amount)

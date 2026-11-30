@@ -30,7 +30,7 @@ namespace DigitalLogistics.Storage.Items
 
         public override bool VerifyValidity() => provider.Available && entry.Count > 0;
         public override ItemInstanceLease AcquireInstance() => VerifyValidity()
-            ? new(ItemSerialization.Decode(entry.Item, entry.Count), true) : null;
+            ? ItemSerialization.OpenTemporary(entry.Item, entry.Count) : null;
         ItemTransferOffer IStoredItem.OpenOffer() => VerifyValidity() ? partition.OpenOffer(entry) : null;
     }
 }
