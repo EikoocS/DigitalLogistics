@@ -18,14 +18,22 @@ namespace DigitalLogistics.Storage.Transfers
             var excluded = new HashSet<(object Storage, object Candidate)>();
             var expression = Expression.Excluding(excluded);
             long moved = 0;
-            while (moved < max)
+            foreach (var openOffer in source.Provide(expression))
             {
-                using var offer = source.Provide(expression);
-                if (offer == null) break;
-                var receipt = target.Accept(offer, max - moved);
-                offer.Complete(receipt);
-                if (receipt.Received <= 0) excluded.Add(offer.Origin);
-                moved += receipt.Received;
+                while (moved < max)
+                {
+                    using var offer = openOffer();
+                    if (offer == null) break;
+                    var receipt = target.Accept(offer, max - moved);
+                    offer.Complete(receipt);
+                    moved += receipt.Received;
+                    if (receipt.Received <= 0)
+                    {
+                        excluded.Add(offer.Origin);
+                        break;
+                    }
+                }
+                if (moved >= max) break;
             }
             return moved;
         }

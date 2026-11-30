@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DigitalLogistics.Item;
 using DigitalLogistics.Storage.Items;
 
@@ -22,14 +23,17 @@ namespace DigitalLogistics.Storage.Transfers
 
         internal bool CanProvide(TransferExpression<GameEnergy> expression) => Find(expression) != null;
 
-        internal TransferOffer<GameEnergy> Provide(TransferExpression<GameEnergy> expression)
+        internal IEnumerable<Func<TransferOffer<GameEnergy>>> Provide(TransferExpression<GameEnergy> expression)
         {
-            var sample = Find(expression);
-            return sample == null ? null : new TransferOffer<GameEnergy>((storage.Identity, storage.Identity),
-                () => Math.Min(sample.EnergyKJ, storage.AvailableEnergy), () => sample, receipt =>
-                {
-                    if (receipt.Consumed > 0) storage.Discharge(receipt.Consumed);
-                });
+            yield return () =>
+            {
+                var sample = Find(expression);
+                return sample == null ? null : new TransferOffer<GameEnergy>((storage.Identity, storage.Identity),
+                    () => Math.Min(sample.EnergyKJ, storage.AvailableEnergy), () => sample, receipt =>
+                    {
+                        if (receipt.Consumed > 0) storage.Discharge(receipt.Consumed);
+                    });
+            };
         }
 
         internal bool CanAccept(TransferOffer<GameEnergy> offer) =>
@@ -75,7 +79,8 @@ namespace DigitalLogistics.Storage.Transfers
 
         public bool CanProvide(TransferExpression<GameEnergy> expression) => transfer.CanProvide(expression);
         public bool CanAccept(TransferOffer<GameEnergy> offer) => transfer.CanAccept(offer);
-        public TransferOffer<GameEnergy> Provide(TransferExpression<GameEnergy> expression) => transfer.Provide(expression);
+        public IEnumerable<Func<TransferOffer<GameEnergy>>> Provide(TransferExpression<GameEnergy> expression) =>
+            transfer.Provide(expression);
         public TransferReceipt Accept(TransferOffer<GameEnergy> offer, long? max = null) => transfer.Accept(offer, max);
 
         object IEnergyTransferStorage.Identity => battery;
@@ -115,7 +120,8 @@ namespace DigitalLogistics.Storage.Transfers
 
         public bool CanProvide(TransferExpression<GameEnergy> expression) => transfer.CanProvide(expression);
         public bool CanAccept(TransferOffer<GameEnergy> offer) => transfer.CanAccept(offer);
-        public TransferOffer<GameEnergy> Provide(TransferExpression<GameEnergy> expression) => transfer.Provide(expression);
+        public IEnumerable<Func<TransferOffer<GameEnergy>>> Provide(TransferExpression<GameEnergy> expression) =>
+            transfer.Provide(expression);
         public TransferReceipt Accept(TransferOffer<GameEnergy> offer, long? max = null) => transfer.Accept(offer, max);
 
         object IEnergyTransferStorage.Identity => this;

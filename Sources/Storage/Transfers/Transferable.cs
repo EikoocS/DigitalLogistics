@@ -11,7 +11,7 @@ namespace DigitalLogistics.Storage.Transfers
     {
         bool CanProvide(TransferExpression<T> expression);
         bool CanAccept(TransferOffer<T> offer);
-        TransferOffer<T> Provide(TransferExpression<T> expression);
+        IEnumerable<Func<TransferOffer<T>>> Provide(TransferExpression<T> expression);
         TransferReceipt Accept(TransferOffer<T> offer, long? max = null);
     }
 

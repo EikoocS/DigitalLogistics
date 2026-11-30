@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Item;
 using DigitalLogistics.Storage.Items;
@@ -14,11 +16,14 @@ namespace DigitalLogistics.Storage.Transfers
 
         public bool CanProvide(TransferExpression<GameItem> expression) => Find(expression) != null;
 
-        public TransferOffer<GameItem> Provide(TransferExpression<GameItem> expression)
+        public IEnumerable<Func<TransferOffer<GameItem>>> Provide(TransferExpression<GameItem> expression)
         {
-            var item = Find(expression);
-            return item == null ? null : new ItemTransferOffer((inventory, item),
-                () => CanProvide(item) ? item.MaxNumRemove() : 0, () => new ItemInstanceLease(item));
+            if (!Available) yield break;
+            foreach (var item in inventory.childItems.ToArray())
+                yield return () => CanProvide(item, expression)
+                    ? new ItemTransferOffer((inventory, item), () => CanProvide(item) ? item.MaxNumRemove() : 0,
+                        () => new ItemInstanceLease(item))
+                    : null;
         }
 
         public bool CanAccept(TransferOffer<GameItem> offer) => Available && offer.Available > 0
@@ -38,9 +43,11 @@ namespace DigitalLogistics.Storage.Transfers
         private bool CanProvide(GameItem item) => Available && item.parentInventory == inventory
             && !ItemAccess.IsBlocked(item) && ItemTransferable.CanMove(item);
 
+        private bool CanProvide(GameItem item, TransferExpression<GameItem> expression) =>
+            expression.Allows((inventory, item)) && CanProvide(item)
+                && expression.MatchesItem(() => new PhysicalItem(item)) && expression.MatchesValue(() => item);
+
         private GameItem Find(TransferExpression<GameItem> expression) => Available
-            ? inventory.childItems.FirstOrDefault(item => expression.Allows((inventory, item))
-                && CanProvide(item) && expression.MatchesItem(() => new PhysicalItem(item))
-                && expression.MatchesValue(() => item)) : null;
+            ? inventory.childItems.FirstOrDefault(item => CanProvide(item, expression)) : null;
     }
 }

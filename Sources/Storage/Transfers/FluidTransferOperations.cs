@@ -28,10 +28,9 @@ namespace DigitalLogistics.Storage.Transfers
 
         internal bool CanProvide(TransferExpression<GameFluid> expression) => Find(expression) != null;
 
-        internal TransferOffer<GameFluid> Provide(TransferExpression<GameFluid> expression)
+        internal IEnumerable<Func<TransferOffer<GameFluid>>> Provide(TransferExpression<GameFluid> expression)
         {
-            var sample = Find(expression);
-            return sample == null ? null : new FluidOffer(this, sample);
+            yield return () => Find(expression) is { } sample ? new FluidOffer(this, sample) : null;
         }
 
         internal bool CanAccept(TransferOffer<GameFluid> offer) => storage.Available

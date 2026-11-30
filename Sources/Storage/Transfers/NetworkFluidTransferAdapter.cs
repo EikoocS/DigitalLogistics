@@ -16,12 +16,9 @@ namespace DigitalLogistics.Storage.Transfers
         public bool CanProvide(TransferExpression<GameFluid> expression) =>
             members().Any(member => member.Adapter.CanProvide(expression.And(member.Filter)));
 
-        public TransferOffer<GameFluid> Provide(TransferExpression<GameFluid> expression)
-        {
-            foreach (var (adapter, _, filter) in members().OrderByDescending(member => member.Priority))
-                if (adapter.Provide(expression.And(filter)) is { } offer) return offer;
-            return null;
-        }
+        public IEnumerable<Func<TransferOffer<GameFluid>>> Provide(TransferExpression<GameFluid> expression) =>
+            members().OrderByDescending(member => member.Priority)
+                .SelectMany(member => member.Adapter.Provide(expression.And(member.Filter)));
 
         public bool CanAccept(TransferOffer<GameFluid> offer) =>
             members().Any(member => member.Adapter.CanAccept(offer));

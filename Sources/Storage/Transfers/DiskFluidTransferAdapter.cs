@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Item;
 using DigitalLogistics.Persistence;
@@ -23,7 +24,8 @@ namespace DigitalLogistics.Storage.Transfers
 
         public bool CanProvide(TransferExpression<GameFluid> expression) => transfer.CanProvide(expression);
         public bool CanAccept(TransferOffer<GameFluid> offer) => transfer.CanAccept(offer);
-        public TransferOffer<GameFluid> Provide(TransferExpression<GameFluid> expression) => transfer.Provide(expression);
+        public IEnumerable<Func<TransferOffer<GameFluid>>> Provide(TransferExpression<GameFluid> expression) =>
+            transfer.Provide(expression);
         public TransferReceipt Accept(TransferOffer<GameFluid> offer, long? max = null) => transfer.Accept(offer, max);
 
         object IFluidTransferStorage.Identity => id;

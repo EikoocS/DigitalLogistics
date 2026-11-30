@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DigitalLogistics.Persistence;
 using DigitalLogistics.Storage.Disk;
@@ -18,16 +19,20 @@ namespace DigitalLogistics.Storage.Transfers
 
         public bool CanProvide(TransferExpression<GameItem> expression) => Find(expression) != null;
 
-        public TransferOffer<GameItem> Provide(TransferExpression<GameItem> expression)
+        public IEnumerable<Func<TransferOffer<GameItem>>> Provide(TransferExpression<GameItem> expression)
         {
-            var entry = Find(expression);
-            return entry == null ? null : new DiskItemOffer((diskId, entry.Id), entry,
-                () => canAccess() ? entry.Count : 0, moved =>
+            if (!canAccess()) yield break;
+            foreach (var entry in data.Items.ToArray())
+                yield return () =>
                 {
-                    entry.Count -= (int)moved;
-                    if (entry.Count == 0) data.Items.Remove(entry);
-                    DiskStore.SetPartition(diskId, data);
-                });
+                    if (!canAccess() || !CanProvide(entry, expression)) return null;
+                    return new DiskItemOffer((diskId, entry.Id), entry, () => canAccess() ? entry.Count : 0, moved =>
+                    {
+                        entry.Count -= (int)moved;
+                        if (entry.Count == 0) data.Items.Remove(entry);
+                        DiskStore.SetPartition(diskId, data);
+                    });
+                };
         }
 
         public bool CanAccept(TransferOffer<GameItem> offer)
@@ -76,9 +81,11 @@ namespace DigitalLogistics.Storage.Transfers
             return TransferReceipt.Moved(amount);
         }
 
+        private bool CanProvide(ItemDiskData.Entry entry, TransferExpression<GameItem> expression) =>
+            entry.Count > 0 && expression.Allows((diskId, entry.Id)) && DiskItemOffer.Matches(entry, expression);
+
         private ItemDiskData.Entry Find(TransferExpression<GameItem> expression) => canAccess()
-            ? data.Items.FirstOrDefault(entry => entry.Count > 0 && expression.Allows((diskId, entry.Id))
-                && DiskItemOffer.Matches(entry, expression)) : null;
+            ? data.Items.FirstOrDefault(entry => CanProvide(entry, expression)) : null;
 
         private static bool IsBlocked(GameItem item) => ItemDiskStorageProvider.Blacklist.Any(rule => rule(item));
 
